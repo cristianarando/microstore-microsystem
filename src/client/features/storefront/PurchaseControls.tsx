@@ -31,7 +31,15 @@ export function PurchaseControls({
   const valid =
     Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= remaining;
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    setAdded(0);
+    setMessage("");
+    setBusy(false);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [variant.id]);
 
   function change(value: string) {
     setDraft(value);
@@ -82,7 +90,7 @@ export function PurchaseControls({
     } catch (error) {
       if (!controller.signal.aborted) setMessage((error as Error).message);
     } finally {
-      request.current = null;
+      if (request.current === controller) request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
   }
