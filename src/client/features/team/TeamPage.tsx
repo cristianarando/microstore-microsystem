@@ -7,19 +7,45 @@ import { useAction, useData } from "../../core/hooks";
 import {
   Button,
   DataTable,
+  Empty,
   ErrorBox,
   Field,
   Form,
   Modal,
   PageHeading,
+  SearchBox,
 } from "../../components";
 import { RecoveryLinkModal } from "../auth";
+
+type TeamModal =
+  | { kind: "create" }
+  | { kind: "edit"; item: any }
+  | { kind: "password"; item: any }
+  | { kind: "delete"; item: any }
+  | null;
 
 export function TeamPage() {
   const { revision, refresh, user } = useApp(),
     { data, error } = useData<any[]>("/admin/team", revision),
-    [modal, setModal] = useState<any>(null),
+    [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">(
+      "ACTIVE",
+    ),
+    [search, setSearch] = useState(""),
+    [modal, setModal] = useState<TeamModal>(null),
     action = useAction();
+
+  const activeCount = data?.filter((u) => u.active).length ?? 0;
+  const inactiveCount = data?.filter((u) => !u.active).length ?? 0;
+  const query = search.trim().toLowerCase();
+  const items =
+    data?.filter((u) => {
+      if (statusFilter === "ACTIVE" && !u.active) return false;
+      if (statusFilter === "INACTIVE" && u.active) return false;
+      if (query && !(u.name + " " + u.email).toLowerCase().includes(query))
+        return false;
+      return true;
+    }) ?? [];
+
   return (
     <>
       <PageHeading
@@ -27,62 +53,121 @@ export function TeamPage() {
         description="Cada persona con el acceso que necesita."
         actions={
           can(user, "owner") && (
-            <Button onClick={() => setModal("new")}>
+            <Button onClick={() => setModal({ kind: "create" })}>
               <Plus size={16} />
               Añadir empleado
             </Button>
           )
         }
       />
+      <div className="tabs">
+        {[
+          ["ACTIVE", "Activos", activeCount],
+          ["INACTIVE", "Desactivados", inactiveCount],
+          ["ALL", "Todos", data?.length ?? 0],
+        ].map(([key, label, count]) => (
+          <button
+            key={String(key)}
+            type="button"
+            className={statusFilter === key ? "active" : ""}
+            aria-pressed={statusFilter === key}
+            onClick={() =>
+              setStatusFilter(key as "ACTIVE" | "INACTIVE" | "ALL")
+            }
+          >
+            {label}
+            <span>{count}</span>
+          </button>
+        ))}
+      </div>
       <ErrorBox message={error || action.error} />
       <div className="panel">
-        <DataTable headers={["Persona", "Correo", "Rol", "Estado", ""]}>
-          {data?.map((u) => (
-            <tr key={u.id}>
-              <td>
-                <div className="product-cell">
-                  <span className="avatar">
-                    {u.name.slice(0, 2).toUpperCase()}
-                  </span>
-                  <strong>{u.name}</strong>
-                </div>
-              </td>
-              <td>{u.email}</td>
-              <td>{labels[u.role]}</td>
-              <td>{u.active ? "Activo" : "Desactivado"}</td>
-              <td>
-                {can(user, "owner") && u.role !== "OWNER" && (
-                  <div className="row-actions">
-                    <RecoveryLinkModal userId={u.id} />
-                    <Button variant="ghost compact" onClick={() => setModal(u)}>
-                      Cambiar contraseña
-                    </Button>
-                    <Button
-                      variant="ghost compact"
-                      busy={action.busy}
-                      onClick={() =>
-                        action.run(() =>
-                          command("/admin/team/" + u.id + "/status", {
-                            active: !u.active,
-                          }),
-                        )
-                      }
-                    >
-                      {u.active ? "Desactivar" : "Activar"}
-                    </Button>
+        <div className="table-toolbar">
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Buscar por nombre o correo…"
+          />
+        </div>
+        {items.length ? (
+          <DataTable headers={["Persona", "Correo", "Rol", "Estado", ""]}>
+            {items.map((u) => (
+              <tr key={u.id}>
+                <td>
+                  <div className="product-cell">
+                    <span className="avatar">
+                      {u.name.slice(0, 2).toUpperCase()}
+                    </span>
+                    <strong>{u.name}</strong>
                   </div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+                </td>
+                <td>{u.email}</td>
+                <td>{labels[u.role]}</td>
+                <td>{u.active ? "Activo" : "Desactivado"}</td>
+                <td>
+                  {can(user, "owner") && u.role !== "OWNER" && (
+                    <div className="row-actions">
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setModal({ kind: "edit", item: u })}
+                      >
+                        Editar
+                      </Button>
+                      {Boolean(u.active) && <RecoveryLinkModal userId={u.id} />}
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setModal({ kind: "password", item: u })}
+                      >
+                        Cambiar contraseña
+                      </Button>
+                      <Button
+                        variant="ghost compact"
+                        busy={action.busy}
+                        onClick={() =>
+                          action.run(() =>
+                            command("/admin/team/" + u.id + "/status", {
+                              active: !u.active,
+                            }),
+                          )
+                        }
+                      >
+                        {u.active ? "Desactivar" : "Activar"}
+                      </Button>
+                      {!u.has_history && (
+                        <Button
+                          variant="ghost compact"
+                          onClick={() => setModal({ kind: "delete", item: u })}
+                        >
+                          Eliminar
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        ) : (
+          <Empty
+            title={
+              statusFilter === "INACTIVE" && !query
+                ? "No hay cuentas desactivadas"
+                : "Sin coincidencias en el equipo"
+            }
+            description={
+              statusFilter === "INACTIVE" && !query
+                ? "Las personas desactivadas aparecerán aquí para conservar su historial."
+                : "Prueba con otro nombre, correo o filtro de estado."
+            }
+          />
+        )}
       </div>
       <p className="info-note">
         Vendedor: POS, pedidos y caja propia. Inventario: existencias, compras y
         proveedores. Administrador: operación y reportes. Propietario:
         configuración, empleados y exportación.
       </p>
-      {modal === "new" && (
+      {modal?.kind === "create" && (
         <Modal title="Añadir empleado" onClose={() => setModal(null)}>
           <Form
             onCancel={() => setModal(null)}
@@ -120,9 +205,9 @@ export function TeamPage() {
           </Form>
         </Modal>
       )}
-      {modal?.id && (
+      {modal?.kind === "edit" && (
         <Modal
-          title={"Cambiar contraseña · " + modal.name}
+          title={"Editar empleado · " + modal.item.name}
           onClose={() => setModal(null)}
         >
           <Form
@@ -133,7 +218,50 @@ export function TeamPage() {
             }}
             onSubmit={(f) =>
               command(
-                "/admin/team/" + modal.id + "/password",
+                "/admin/team/" + modal.item.id,
+                Object.fromEntries(f),
+                "PATCH",
+              )
+            }
+          >
+            <Field label="Nombre">
+              <input name="name" defaultValue={modal.item.name} required />
+            </Field>
+            <Field label="Correo">
+              <input
+                name="email"
+                type="email"
+                defaultValue={modal.item.email}
+                required
+              />
+            </Field>
+            <Field label="Rol">
+              <select name="role" defaultValue={modal.item.role}>
+                <option value="SELLER">Vendedor / cajero</option>
+                <option value="INVENTORY">Inventario</option>
+                <option value="ADMIN">Administrador</option>
+              </select>
+            </Field>
+            <p className="info-note">
+              Si cambias el correo o el rol, se cerrarán sus sesiones activas.
+            </p>
+          </Form>
+        </Modal>
+      )}
+      {modal?.kind === "password" && (
+        <Modal
+          title={"Cambiar contraseña · " + modal.item.name}
+          onClose={() => setModal(null)}
+        >
+          <Form
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) =>
+              command(
+                "/admin/team/" + modal.item.id + "/password",
                 Object.fromEntries(f),
               )
             }
@@ -163,6 +291,33 @@ export function TeamPage() {
             </Field>
             <p className="notice">
               Se cerrarán todas las sesiones de esta persona.
+            </p>
+          </Form>
+        </Modal>
+      )}
+      {modal?.kind === "delete" && (
+        <Modal
+          title={"Eliminar cuenta · " + modal.item.name}
+          onClose={() => setModal(null)}
+        >
+          <Form
+            submit="Eliminar definitivamente"
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={() =>
+              command("/admin/team/" + modal.item.id, {}, "DELETE")
+            }
+          >
+            <p>
+              Esta cuenta no tiene operaciones ni inicios de sesión registrados.
+              Se eliminará de forma permanente del sistema.
+            </p>
+            <p className="notice">
+              Si prefieres conservar el usuario inactivo para reactivarlo luego,
+              usa Desactivar en su lugar.
             </p>
           </Form>
         </Modal>

@@ -12,6 +12,7 @@ Generated automatically from all checked-in SQL migrations using a fresh in-memo
 - [drizzle/0005_variant_options.sql](../../drizzle/0005_variant_options.sql)
 - [drizzle/0006_pos_cash_received.sql](../../drizzle/0006_pos_cash_received.sql)
 - [drizzle/0007_branch_location.sql](../../drizzle/0007_branch_location.sql)
+- [drizzle/0008_lifecycle_controls.sql](../../drizzle/0008_lifecycle_controls.sql)
 
 ## account_security
 
@@ -932,9 +933,10 @@ CREATE TABLE store_config (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NUL
 | `name` | TEXT | Yes | — | — |
 | `phone` | TEXT | Yes | — | '' |
 | `notes` | TEXT | Yes | — | '' |
+| `active` | INTEGER | Yes | — | 1 |
 
 ```sql
-CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '');
+CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)));
 ```
 
 Indexes:

@@ -115,10 +115,11 @@ tbody tr:hover {
   padding: 17px 20px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .table-toolbar > .search {
-  flex: 1;
+  flex: 1 1 240px;
   max-width: 410px;
 }
 .table-toolbar > .muted {
@@ -157,8 +158,15 @@ tbody tr:hover {
   font-size: 10px;
   color: #c0c0c0;
 }
-.table-toolbar select {
-  font-size: 10px;
+.table-toolbar select,
+.table-toolbar input[type="date"] {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #e6e6e6;
+  border-radius: 7px;
+  background: #fff;
+  color: #555555;
+  font-size: 11px;
 }
 .mini-stats {
   display: flex;

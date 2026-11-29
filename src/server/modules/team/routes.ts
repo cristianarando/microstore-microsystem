@@ -16,12 +16,28 @@ import { passwordHash, passwordProof } from "../auth";
 
 export const teamRoutes = new Hono<AppEnv>();
 
+const userHistorySql = (userIdRef: string) => `(
+  EXISTS(SELECT 1 FROM audit_logs WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM orders WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM cash_sessions WHERE user_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM payments WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM purchase_receipts WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM returns WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM refunds WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM expenses WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM cash_movements WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM inventory_movements WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM order_history WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM attachments WHERE actor_id=${userIdRef}) OR
+  EXISTS(SELECT 1 FROM import_jobs WHERE actor_id=${userIdRef})
+)`;
+
 teamRoutes.get("/team", async (c) => {
   authorize(c.get("user"), "finance");
   return c.json(
     await rows(
       c.env.DB,
-      "SELECT id,name,email,role,active,created_at FROM users ORDER BY created_at",
+      `SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,CASE WHEN ${userHistorySql("u.id")} THEN 1 ELSE 0 END AS has_history FROM users u ORDER BY u.created_at`,
     ),
   );
 });
@@ -65,6 +81,117 @@ teamRoutes.post("/team", async (c) => {
           body.role,
           now(),
         ),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+teamRoutes.patch("/team/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "owner");
+  const body = z
+      .object({
+        name: text,
+        email: z
+          .email()
+          .max(200)
+          .transform((s) => s.toLowerCase()),
+        role: z.enum(["ADMIN", "SELLER", "INVENTORY"]),
+      })
+      .parse(await c.req.json()),
+    id = c.req.param("id"),
+    db = c.env.DB;
+  const existing = await one<{ id: string; email: string; role: string }>(
+    db,
+    "SELECT id,email,role FROM users WHERE id=?",
+    id,
+  );
+  if (!existing) throw new Problem(404, "NOT_FOUND", "Empleado no encontrado.");
+  if (id === user.id || existing.role === "OWNER")
+    throw new Problem(
+      403,
+      "OWNER_ACCOUNT",
+      "La cuenta de propietario no se puede modificar desde aquí.",
+    );
+  if (await one(db, "SELECT id FROM users WHERE email=? AND id<>?", body.email, id))
+    throw new Problem(
+      409,
+      "EMAIL_IN_USE",
+      "Ya existe un usuario registrado con ese correo electrónico.",
+    );
+  const shouldRotate =
+    existing.email !== body.email || existing.role !== body.role;
+  return c.json(
+    await atomic(
+      db,
+      "team-edit:" + id,
+      key(c),
+      body,
+      { ok: true },
+      [
+        guard(db, "EXISTS(SELECT 1 FROM users WHERE id=? AND role<>'OWNER')", id),
+        sql(
+          db,
+          "UPDATE users SET name=?,email=?,role=? WHERE id=?",
+          body.name,
+          body.email,
+          body.role,
+          id,
+        ),
+        ...(shouldRotate ? rotateCredentials(db, id) : []),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+teamRoutes.delete("/team/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "owner");
+  const id = c.req.param("id"),
+    db = c.env.DB;
+  const target = await one<{ id: string; role: string; has_history: number }>(
+    db,
+    `SELECT u.id,u.role,CASE WHEN ${userHistorySql("u.id")} THEN 1 ELSE 0 END AS has_history FROM users u WHERE u.id=?`,
+    id,
+  );
+  if (!target) throw new Problem(404, "NOT_FOUND", "Empleado no encontrado.");
+  if (id === user.id || target.role === "OWNER")
+    throw new Problem(
+      409,
+      "OWNER_REQUIRED",
+      "No puedes eliminar la cuenta de propietario.",
+    );
+  if (target.has_history)
+    throw new Problem(
+      409,
+      "USER_HAS_HISTORY",
+      "Esta persona ya registró operaciones o inicios de sesión. Desactívala para conservar la auditoría.",
+    );
+  return c.json(
+    await atomic(
+      db,
+      "team-delete:" + id,
+      key(c),
+      { id },
+      { ok: true },
+      [
+        guard(
+          db,
+          `EXISTS(SELECT 1 FROM users u WHERE u.id=? AND u.role<>'OWNER' AND NOT ${userHistorySql("u.id")})`,
+          id,
+        ),
+        sql(db, "DELETE FROM sessions WHERE user_id=?", id),
+        sql(db, "DELETE FROM password_resets WHERE user_id=?", id),
+        sql(db, "DELETE FROM mfa_enrollments WHERE user_id=?", id),
+        sql(db, "DELETE FROM recovery_codes WHERE user_id=?", id),
+        sql(db, "DELETE FROM account_security WHERE user_id=?", id),
+        sql(db, "DELETE FROM users WHERE id=? AND role<>'OWNER'", id),
       ],
       user,
       c.get("requestId"),

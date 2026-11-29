@@ -18,6 +18,7 @@ export function PurchaseCreateModal({
     [lines, setLines] = useState([
       { key: crypto.randomUUID(), variant_id: "", quantity: 1, cost: "" },
     ]);
+  const activeSuppliers = suppliers?.filter((s) => s.active !== 0) ?? [];
   return (
     <Modal title="Nueva orden de compra" onClose={onClose} wide>
       <Form
@@ -38,10 +39,17 @@ export function PurchaseCreateModal({
           })
         }
       >
-        <Field label="Proveedor">
+        <Field
+          label="Proveedor"
+          hint={
+            activeSuppliers.length
+              ? undefined
+              : "No hay proveedores activos. Activa o crea uno antes de registrar la compra."
+          }
+        >
           <select name="supplier_id" required>
             <option value="">Selecciona un proveedor</option>
-            {suppliers?.map((s) => (
+            {activeSuppliers.map((s) => (
               <option value={s.id} key={s.id}>
                 {s.name}
               </option>

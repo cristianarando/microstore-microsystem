@@ -63,7 +63,7 @@
     "method": "GET",
     "path": "/api/v1/admin/audit",
     "source": "src/server/modules/reporting/audit.ts",
-    "line": 9
+    "line": 18
   },
   {
     "method": "GET",
@@ -183,13 +183,25 @@
     "method": "GET",
     "path": "/api/v1/admin/customers",
     "source": "src/server/modules/customers/routes.ts",
-    "line": 7
+    "line": 11
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/customers/:id",
+    "source": "src/server/modules/customers/routes.ts",
+    "line": 103
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/customers/:id",
+    "source": "src/server/modules/customers/routes.ts",
+    "line": 45
   },
   {
     "method": "GET",
     "path": "/api/v1/admin/customers/:id/orders",
     "source": "src/server/modules/customers/routes.ts",
-    "line": 29
+    "line": 33
   },
   {
     "method": "GET",
@@ -393,25 +405,25 @@
     "method": "GET",
     "path": "/api/v1/admin/purchases",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 85
+    "line": 154
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 108
+    "line": 177
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases/:id/cancel-remainder",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 259
+    "line": 346
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases/:id/receive",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 168
+    "line": 255
   },
   {
     "method": "GET",
@@ -435,37 +447,61 @@
     "method": "POST",
     "path": "/api/v1/admin/suppliers",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 15
+    "line": 20
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/suppliers/:id",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 118
   },
   {
     "method": "PATCH",
     "path": "/api/v1/admin/suppliers/:id",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 49
+    "line": 54
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/suppliers/:id/status",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 90
   },
   {
     "method": "GET",
     "path": "/api/v1/admin/team",
     "source": "src/server/modules/team/routes.ts",
-    "line": 19
+    "line": 35
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team",
     "source": "src/server/modules/team/routes.ts",
-    "line": 29
+    "line": 45
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/team/:id",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 153
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/team/:id",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 92
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team/:id/password",
     "source": "src/server/modules/team/routes.ts",
-    "line": 115
+    "line": 242
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team/:id/status",
     "source": "src/server/modules/team/routes.ts",
-    "line": 76
+    "line": 203
   },
   {
     "method": "POST",
@@ -531,43 +567,43 @@
     "method": "GET",
     "path": "/api/v1/operations/backups/:id/download",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 368
+    "line": 377
   },
   {
     "method": "GET",
     "path": "/api/v1/operations/backups/:id/manifest",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 354
+    "line": 363
   },
   {
     "method": "GET",
     "path": "/api/v1/operations/backups/:id/media",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 386
+    "line": 395
   },
   {
     "method": "POST",
     "path": "/api/v1/operations/maintenance",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 350
+    "line": 359
   },
   {
     "method": "POST",
     "path": "/api/v1/operations/restore/:id/finish",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 295
+    "line": 304
   },
   {
     "method": "POST",
     "path": "/api/v1/operations/restore/:id/media",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 268
+    "line": 277
   },
   {
     "method": "POST",
     "path": "/api/v1/operations/restore/:id/step",
     "source": "src/server/modules/operations/routes.ts",
-    "line": 209
+    "line": 218
   },
   {
     "method": "POST",

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { command } from "../../core/api";
 import { money } from "../../core/format";
-import { useApp } from "../../core/context";
+import { can, useApp } from "../../core/context";
 import { useDebouncedValue, usePagedData } from "../../core/hooks";
 import {
   Badge,
@@ -9,6 +10,8 @@ import {
   DataTable,
   Empty,
   ErrorBox,
+  Field,
+  Form,
   Loading,
   LoadMore,
   Modal,
@@ -16,12 +19,22 @@ import {
   SearchBox,
 } from "../../components";
 
+type CustomerModal =
+  | { kind: "edit"; item: any }
+  | { kind: "delete"; item: any }
+  | null;
+
 export function CustomersPage() {
-  const { revision } = useApp(),
+  const { revision, refresh, user } = useApp(),
     [search, setSearch] = useState(""),
+    [filter, setFilter] = useState<"ALL" | "WITH_ORDERS" | "WITHOUT_ORDERS">(
+      "ALL",
+    ),
+    [modal, setModal] = useState<CustomerModal>(null),
     debounced = useDebouncedValue(search.trim()),
     { data, error, hasMore, loadingMore, loadMore } = usePagedData<any>(
-      "/admin/customers" + (debounced ? "?q=" + encodeURIComponent(debounced) : ""),
+      "/admin/customers" +
+        (debounced ? "?q=" + encodeURIComponent(debounced) : ""),
       revision,
     ),
     [selected, setSelected] = useState<any>(null),
@@ -38,16 +51,45 @@ export function CustomersPage() {
         : null,
       revision,
     );
+
+  const withOrdersCount =
+    data?.filter((c) => Number(c.order_count) > 0).length ?? 0;
+  const withoutOrdersCount =
+    data?.filter((c) => Number(c.order_count) === 0).length ?? 0;
   const items =
-    data?.filter((c) =>
-      (c.name + c.phone).toLowerCase().includes(search.toLowerCase()),
-    ) ?? [];
+    data?.filter((c) => {
+      if (filter === "WITH_ORDERS" && Number(c.order_count) === 0) return false;
+      if (filter === "WITHOUT_ORDERS" && Number(c.order_count) > 0)
+        return false;
+      return (c.name + c.phone).toLowerCase().includes(search.toLowerCase());
+    }) ?? [];
+
   return (
     <>
       <PageHeading
         title="Clientes"
         description="Las personas que compran en tu comercio. Datos mínimos, relaciones más claras."
       />
+      <div className="tabs">
+        {[
+          ["ALL", "Todos", data?.length ?? 0],
+          ["WITH_ORDERS", "Con pedidos", withOrdersCount],
+          ["WITHOUT_ORDERS", "Sin pedidos", withoutOrdersCount],
+        ].map(([key, label, count]) => (
+          <button
+            key={String(key)}
+            type="button"
+            className={filter === key ? "active" : ""}
+            aria-pressed={filter === key}
+            onClick={() =>
+              setFilter(key as "ALL" | "WITH_ORDERS" | "WITHOUT_ORDERS")
+            }
+          >
+            {label}
+            <span>{count}</span>
+          </button>
+        ))}
+      </div>
       <ErrorBox message={error} />
       <div className="panel">
         <div className="table-toolbar">
@@ -82,13 +124,29 @@ export function CustomersPage() {
                   <td>{c.order_count}</td>
                   <td>{money(c.sales)}</td>
                   <td>
-                    <Button
-                      variant="ghost compact"
-                      onClick={() => setSelected(c)}
-                    >
-                      Ver historial
-                      <ChevronRight size={15} />
-                    </Button>
+                    <div className="row-actions">
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setSelected(c)}
+                      >
+                        Ver historial
+                        <ChevronRight size={15} />
+                      </Button>
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setModal({ kind: "edit", item: c })}
+                      >
+                        Editar
+                      </Button>
+                      {can(user, "finance") && Number(c.order_count) === 0 && (
+                        <Button
+                          variant="ghost compact"
+                          onClick={() => setModal({ kind: "delete", item: c })}
+                        >
+                          Eliminar
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -134,6 +192,60 @@ export function CustomersPage() {
               />
             </>
           )}
+        </Modal>
+      )}
+      {modal?.kind === "edit" && (
+        <Modal
+          title={"Editar cliente · " + modal.item.name}
+          onClose={() => setModal(null)}
+        >
+          <Form
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) =>
+              command(
+                "/admin/customers/" + modal.item.id,
+                Object.fromEntries(f),
+                "PATCH",
+              )
+            }
+          >
+            <Field label="Nombre">
+              <input name="name" defaultValue={modal.item.name} required />
+            </Field>
+            <Field
+              label="Teléfono"
+              hint="Celular boliviano de 8 dígitos (ej. 70012345)."
+            >
+              <input name="phone" defaultValue={modal.item.phone} required />
+            </Field>
+          </Form>
+        </Modal>
+      )}
+      {modal?.kind === "delete" && (
+        <Modal
+          title={"Eliminar cliente · " + modal.item.name}
+          onClose={() => setModal(null)}
+        >
+          <Form
+            submit="Eliminar definitivamente"
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={() =>
+              command("/admin/customers/" + modal.item.id, {}, "DELETE")
+            }
+          >
+            <p>
+              Este cliente no tiene pedidos registrados y se eliminará de forma
+              permanente.
+            </p>
+          </Form>
         </Modal>
       )}
     </>

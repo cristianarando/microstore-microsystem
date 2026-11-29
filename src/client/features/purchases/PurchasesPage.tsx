@@ -3,7 +3,7 @@ import { Plus, Users } from "lucide-react";
 import { command } from "../../core/api";
 import { date, money, toCents } from "../../core/format";
 import { useApp } from "../../core/context";
-import { useData, usePagedData } from "../../core/hooks";
+import { useAction, useData, usePagedData } from "../../core/hooks";
 import {
   Badge,
   Button,
@@ -31,7 +31,16 @@ export function PurchasesPage() {
     } = usePagedData<any>("/admin/purchases", revision),
     { data: suppliers } = useData<any[]>("/admin/suppliers", revision),
     { data: products } = useData<any[]>("/admin/products", revision),
-    [modal, setModal] = useState<any>(null);
+    [showInactiveSuppliers, setShowInactiveSuppliers] = useState(false),
+    [modal, setModal] = useState<any>(null),
+    action = useAction();
+
+  const activeSuppliers = suppliers?.filter((s) => s.active !== 0) ?? [];
+  const inactiveSuppliers = suppliers?.filter((s) => s.active === 0) ?? [];
+  const visibleSuppliers = showInactiveSuppliers
+    ? inactiveSuppliers
+    : activeSuppliers;
+
   return (
     <>
       <PageHeading
@@ -50,7 +59,7 @@ export function PurchasesPage() {
           </>
         }
       />
-      <ErrorBox message={error} />
+      <ErrorBox message={error || action.error} />
       {purchases?.length ? (
         <div className="purchase-grid">
           {purchases.map((p) => (
@@ -115,31 +124,75 @@ export function PurchasesPage() {
         </div>
       )}
       <Panel
-        title="Proveedores"
-        description={`${suppliers?.length ?? 0} registrados`}
+        title={showInactiveSuppliers ? "Proveedores inactivos" : "Proveedores"}
+        description={`${activeSuppliers.length} activos${inactiveSuppliers.length ? ` · ${inactiveSuppliers.length} inactivos` : ""}`}
+        action={
+          (inactiveSuppliers.length > 0 || showInactiveSuppliers) && (
+            <Button
+              variant="ghost compact"
+              onClick={() => setShowInactiveSuppliers((v) => !v)}
+            >
+              {showInactiveSuppliers
+                ? "Ver activos"
+                : `Ver inactivos (${inactiveSuppliers.length})`}
+            </Button>
+          )
+        }
       >
-        {suppliers?.length ? (
-          <DataTable headers={["Nombre", "Teléfono", "Notas", ""]}>
-            {suppliers.map((s) => (
+        {visibleSuppliers.length ? (
+          <DataTable headers={["Nombre", "Teléfono", "Compras", "Notas", ""]}>
+            {visibleSuppliers.map((s) => (
               <tr key={s.id}>
                 <td>{s.name}</td>
                 <td>{s.phone || "—"}</td>
+                <td>{s.purchase_count ?? 0}</td>
                 <td>{s.notes || "—"}</td>
                 <td>
-                  <Button
-                    variant="ghost compact"
-                    onClick={() => setModal({ supplier: s })}
-                  >
-                    Editar
-                  </Button>
+                  <div className="row-actions">
+                    <Button
+                      variant="ghost compact"
+                      onClick={() => setModal({ supplier: s })}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      variant="ghost compact"
+                      busy={action.busy}
+                      onClick={() =>
+                        action.run(() =>
+                          command("/admin/suppliers/" + s.id + "/status", {
+                            active: !s.active,
+                          }),
+                        )
+                      }
+                    >
+                      {s.active ? "Desactivar" : "Activar"}
+                    </Button>
+                    {!s.purchase_count && (
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setModal({ deleteSupplier: s })}
+                      >
+                        Eliminar
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
           </DataTable>
         ) : (
           <Empty
-            title="Aún no hay proveedores"
-            description="Añade los contactos que abastecen tu negocio."
+            title={
+              showInactiveSuppliers
+                ? "No hay proveedores inactivos"
+                : "Aún no hay proveedores"
+            }
+            description={
+              showInactiveSuppliers
+                ? "Los proveedores desactivados aparecerán aquí para conservar el historial de compras."
+                : "Añade los contactos que abastecen tu negocio."
+            }
           />
         )}
       </Panel>
@@ -269,6 +322,29 @@ export function PurchasesPage() {
             </Field>
             <p className="notice">
               Las recepciones ya registradas conservan su stock e historial.
+            </p>
+          </Form>
+        </Modal>
+      )}
+      {modal?.deleteSupplier && (
+        <Modal
+          title={"Eliminar proveedor · " + modal.deleteSupplier.name}
+          onClose={() => setModal(null)}
+        >
+          <Form
+            submit="Eliminar definitivamente"
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={() =>
+              command("/admin/suppliers/" + modal.deleteSupplier.id, {}, "DELETE")
+            }
+          >
+            <p>
+              Este proveedor no tiene órdenes de compra registradas y se
+              eliminará de forma permanente.
             </p>
           </Form>
         </Modal>

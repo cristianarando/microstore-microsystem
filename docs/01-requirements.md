@@ -15,7 +15,7 @@ Microstore supports end-to-end retail operations for a single Bolivian store in 
 | **FR-07** | Cash & expenses | Open per-cashier cash sessions, record inflows/outflows across sales, cash expenses, refunds, and manual drawer adjustments, and enforce closing cash counts (requiring a reason of >= 3 characters whenever a discrepancy exists). |
 | **FR-08** | Returns & refunds | Record item-level returns against fulfilled orders (with optional restocking for sellable units) and manually record monetary refunds with optional reference numbers and notes. |
 | **FR-09** | Reporting & exports | Compute net period metrics (net sales, net collections, estimated gross margin, expenses, daily trend, top products, low stock) in `America/La_Paz` timezone, and export domain datasets in JSON and CSV formats. |
-| **FR-10** | Security & backups | Manage staff roles, TOTP MFA with recovery codes, owner-issued single-use password recovery links, searchable immutable audit trails, and AES-256-GCM encrypted backups with SQL integrity checks. |
+| **FR-10** | Security & backups | Manage staff roles, deactivation and zero-history deletion, TOTP MFA with recovery codes, owner-issued single-use password recovery links, immutable audit trails filterable by actor and date range, and AES-256-GCM encrypted backups with SQL integrity checks. |
 
 ## 2. Non-Functional Requirements (NFR)
 
@@ -34,7 +34,8 @@ Microstore supports end-to-end retail operations for a single Bolivian store in 
 1. **Manual payment verification:** The platform performs no bank polling or payment-gateway settlement. Staff must explicitly confirm bank/QR payment verification before fulfilling an order or finalizing a POS sale.
 2. **Reserved vs. available inventory:** `available = on_hand - reserved`. Unconfirmed online requests (`PENDING_CONFIRMATION`) do **not** decrement or reserve stock until accepted (`CONFIRMED`).
 3. **Non-negative cash drawer:** Manual outflows and cash-settled expenses cannot reduce a session's expected drawer balance below zero (`INSUFFICIENT_DRAWER_CASH`).
-4. **Safe metadata deletion:** Active categories in use require explicit detachment (`?detach=1`, setting products to uncategorized without deleting products), and deleting delivery zones sets `orders.delivery_zone_id = NULL` while preserving historical `delivery_zone_name` and `delivery_fee` snapshots.
+4. **Safe metadata & master-record lifecycle:** Active categories in use require explicit detachment (`?detach=1`, setting products to uncategorized without deleting products), and deleting delivery zones sets `orders.delivery_zone_id = NULL` while preserving historical `delivery_zone_name` and `delivery_fee` snapshots. Employees and suppliers with existing activity or purchase orders cannot be hard-deleted (`409 USER_HAS_HISTORY`, `409 SUPPLIER_HAS_PURCHASES`) and are deactivated (`active = 0`) instead; customers with orders likewise reject deletion (`409 CUSTOMER_HAS_ORDERS`), while unused accounts/suppliers/customers without history can be deleted permanently.
+5. **Bolivia-timezone immutable audit filtering:** Audit queries (`GET /api/v1/admin/audit`) filter by staff actor (`actor_id`), anonymous storefront customer (`actor_id=public`), and `America/La_Paz` (`-04:00`) date boundaries without mutating or pruning `audit_logs`.
 
 ## 4. Role-Based Access Control (RBAC) Matrix
 
@@ -43,7 +44,7 @@ Defined in [`src/shared/permissions.ts`](../src/shared/permissions.ts) and enfor
 | Permission | Code | `OWNER` | `ADMIN` | `INVENTORY` | `SELLER` | Covered Screens & Capabilities |
 | --- | --- | :---: | :---: | :---: | :---: | --- |
 | **Base access** | `all` | Yes | Yes | Yes | Yes | Admin product list (read), personal account (`Mi cuenta`: password, sessions, MFA) |
-| **Sales & register** | `sales` | Yes | Yes | No | Yes | POS (`/pos`), Orders, Sales, Cash sessions, Customers |
-| **Inventory & supply** | `inventory` | Yes | Yes | Yes | No | Inventory adjustments, Purchase orders, Suppliers, Product creation/editing |
-| **Finance & ops** | `finance` | Yes | Yes | No | No | Executive dashboard, Expenses, Reports, Returns/Refunds, POS discounts, Team/Settings read |
-| **Owner exclusive** | `owner` | Yes | No | No | No | Store settings/images/zones edits, staff creation/passwords/status, recovery links, Audit log, Backups, JSON/CSV exports |
+| **Sales & register** | `sales` | Yes | Yes | No | Yes | POS (`/pos`), Orders, Sales, Cash sessions, Customers (view, edit) |
+| **Inventory & supply** | `inventory` | Yes | Yes | Yes | No | Inventory adjustments, Purchase orders, Suppliers (edit, status, delete unused), Product creation/editing |
+| **Finance & ops** | `finance` | Yes | Yes | No | No | Executive dashboard, Expenses, Reports, Returns/Refunds, POS discounts, Customer delete (zero orders), Team/Settings read |
+| **Owner exclusive** | `owner` | Yes | No | No | No | Store settings/images/zones edits, staff creation/editing/passwords/status/deletion, recovery links, Audit log, Backups, JSON/CSV exports |

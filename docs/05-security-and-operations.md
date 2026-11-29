@@ -81,4 +81,4 @@ Generated securely with `pnpm setup:env` ([`scripts/setup-env.mjs`](../scripts/s
 
 3. **Integrity verification & route catalog:**
    - `/admin/respaldos` executes `GET /api/v1/admin/integrity`, running SQLite `foreign_key_check` plus ledger reconciliation comparing `inventory.on_hand` vs. `inventory_movements`, `inventory.reserved` vs. active orders, and `cash_sessions` vs. `cash_movements`.
-   - Browse the complete auto-generated inventory of all 113 API endpoints in [docs/reference/routes.md](reference/routes.md).
+   - Browse the complete auto-generated inventory of all 119 API endpoints in [docs/reference/routes.md](reference/routes.md).

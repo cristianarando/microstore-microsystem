@@ -9,7 +9,12 @@ export const purchaseRoutes = new Hono<AppEnv>();
 
 purchaseRoutes.get("/suppliers", async (c) => {
   authorize(c.get("user"), "inventory");
-  return c.json(await rows(c.env.DB, "SELECT * FROM suppliers ORDER BY name"));
+  return c.json(
+    await rows(
+      c.env.DB,
+      "SELECT s.*,(SELECT COUNT(*) FROM purchases p WHERE p.supplier_id=s.id) AS purchase_count FROM suppliers s ORDER BY s.active DESC, s.name ASC",
+    ),
+  );
 });
 
 purchaseRoutes.post("/suppliers", async (c) => {
@@ -32,7 +37,7 @@ purchaseRoutes.post("/suppliers", async (c) => {
       [
         sql(
           c.env.DB,
-          "INSERT INTO suppliers VALUES(?,?,?,?)",
+          "INSERT INTO suppliers(id,name,phone,notes,active) VALUES(?,?,?,?,1)",
           id,
           body.name,
           body.phone,
@@ -74,6 +79,70 @@ purchaseRoutes.patch("/suppliers/:id", async (c) => {
           body.notes,
           id,
         ),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+purchaseRoutes.post("/suppliers/:id/status", async (c) => {
+  const user = c.get("user");
+  authorize(user, "inventory");
+  const body = z.object({ active: z.boolean() }).parse(await c.req.json()),
+    id = c.req.param("id");
+  return c.json(
+    await atomic(
+      c.env.DB,
+      "supplier-status:" + id,
+      key(c),
+      body,
+      { ok: true },
+      [
+        guard(c.env.DB, "EXISTS(SELECT 1 FROM suppliers WHERE id=?)", id),
+        sql(
+          c.env.DB,
+          "UPDATE suppliers SET active=? WHERE id=?",
+          body.active ? 1 : 0,
+          id,
+        ),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+purchaseRoutes.delete("/suppliers/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "inventory");
+  const id = c.req.param("id"),
+    db = c.env.DB;
+  if (!(await one(db, "SELECT id FROM suppliers WHERE id=?", id)))
+    throw new Problem(404, "NOT_FOUND", "Proveedor no encontrado.");
+  if (await one(db, "SELECT id FROM purchases WHERE supplier_id=? LIMIT 1", id))
+    throw new Problem(
+      409,
+      "SUPPLIER_HAS_PURCHASES",
+      "Este proveedor tiene órdenes de compra registradas. Desactívalo para conservar el historial.",
+    );
+  return c.json(
+    await atomic(
+      db,
+      "supplier-delete:" + id,
+      key(c),
+      { id },
+      { ok: true },
+      [
+        guard(
+          db,
+          "EXISTS(SELECT 1 FROM suppliers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM purchases WHERE supplier_id=?)",
+          id,
+          id,
+        ),
+        sql(db, "DELETE FROM suppliers WHERE id=?", id),
       ],
       user,
       c.get("requestId"),
@@ -130,7 +199,25 @@ purchaseRoutes.post("/purchases", async (c) => {
       .parse(await c.req.json()),
     id = uid(),
     db = c.env.DB;
+  const supplier = await one<{ active: number }>(
+    db,
+    "SELECT active FROM suppliers WHERE id=?",
+    body.supplier_id,
+  );
+  if (!supplier)
+    throw new Problem(404, "NOT_FOUND", "Proveedor no encontrado.");
+  if (!supplier.active)
+    throw new Problem(
+      409,
+      "SUPPLIER_INACTIVE",
+      "Este proveedor está inactivo. Actívalo antes de registrar una nueva compra.",
+    );
   const statements = [
+    guard(
+      db,
+      "EXISTS(SELECT 1 FROM suppliers WHERE id=? AND active=1)",
+      body.supplier_id,
+    ),
     sql(
       db,
       "INSERT INTO purchases(id,supplier_id,created_at) VALUES(?,?,?)",

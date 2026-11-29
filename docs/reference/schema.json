@@ -31,6 +31,10 @@
     {
       "file": "drizzle/0007_branch_location.sql",
       "sha256": "f6ee411ec86f706e9ed95ebb2a8a0174ac34742338092ae8629a8a0c072dcd11"
+    },
+    {
+      "file": "drizzle/0008_lifecycle_controls.sql",
+      "sha256": "d45dd4dfa202e43f210046fd02ce6a6253d81fa80a02fc3e324f488ac673ba97"
     }
   ],
   "tables": [
@@ -2992,6 +2996,14 @@
           "notnull": 1,
           "dflt_value": "''",
           "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "active",
+          "type": "INTEGER",
+          "notnull": 1,
+          "dflt_value": "1",
+          "pk": 0
         }
       ],
       "foreignKeys": [],
@@ -3002,7 +3014,7 @@
         }
       ],
       "triggers": [],
-      "createSql": "CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '')"
+      "createSql": "CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)))"
     },
     {
       "name": "transaction_guards",
