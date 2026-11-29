@@ -67,7 +67,7 @@ for (const [
     );
 }
 statements.push(
-  "INSERT INTO suppliers VALUES('demo-supplier','Distribuidora Andina','70000000','Proveedor de demostración')",
+  "INSERT INTO suppliers(id,name,phone,notes,active) VALUES('demo-supplier','Distribuidora Andina','70000000','Proveedor de demostración',1)",
 );
 const store = await openStore({ dataDir });
 try {
