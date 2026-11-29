@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { Package, Plus, ShieldCheck, ShoppingBag } from "lucide-react";
+import {
+  KeyRound,
+  Package,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { command } from "../../core/api";
 import { labels } from "../../core/format";
@@ -12,6 +22,7 @@ import {
   ErrorBox,
   Field,
   Form,
+  IconActionButton,
   Modal,
   PageHeading,
   SearchBox,
@@ -126,26 +137,39 @@ export function TeamPage() {
                 </td>
                 <td>{u.email}</td>
                 <td>{labels[u.role]}</td>
-                <td>{u.active ? "Activo" : "Desactivado"}</td>
+                <td>
+                  <span
+                    className={"status-pill " + (u.active ? "active" : "inactive")}
+                  >
+                    {u.active ? "Activo" : "Desactivado"}
+                  </span>
+                </td>
                 <td>
                   {can(user, "owner") && u.role !== "OWNER" && (
                     <div className="row-actions">
-                      <Button
-                        variant="ghost compact"
+                      <IconActionButton
+                        label="Editar"
+                        icon={<Pencil size={15} />}
                         onClick={() => setModal({ kind: "edit", item: u })}
-                      >
-                        Editar
-                      </Button>
-                      {Boolean(u.active) && <RecoveryLinkModal userId={u.id} />}
-                      <Button
-                        variant="ghost compact"
+                      />
+                      {Boolean(u.active) && (
+                        <RecoveryLinkModal userId={u.id} compactIcon />
+                      )}
+                      <IconActionButton
+                        label="Cambiar contraseña"
+                        icon={<KeyRound size={15} />}
                         onClick={() => setModal({ kind: "password", item: u })}
-                      >
-                        Cambiar contraseña
-                      </Button>
-                      <Button
-                        variant="ghost compact"
+                      />
+                      <IconActionButton
+                        label={u.active ? "Desactivar" : "Activar"}
                         busy={action.busy}
+                        icon={
+                          u.active ? (
+                            <UserX size={15} />
+                          ) : (
+                            <UserCheck size={15} />
+                          )
+                        }
                         onClick={() =>
                           action.run(() =>
                             command("/admin/team/" + u.id + "/status", {
@@ -153,16 +177,14 @@ export function TeamPage() {
                             }),
                           )
                         }
-                      >
-                        {u.active ? "Desactivar" : "Activar"}
-                      </Button>
+                      />
                       {!u.has_history && (
-                        <Button
-                          variant="ghost compact"
+                        <IconActionButton
+                          label="Eliminar"
+                          tone="danger"
+                          icon={<Trash2 size={15} />}
                           onClick={() => setModal({ kind: "delete", item: u })}
-                        >
-                          Eliminar
-                        </Button>
+                        />
                       )}
                     </div>
                   )}

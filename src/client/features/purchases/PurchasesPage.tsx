@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Users } from "lucide-react";
+import { Pencil, Plus, Power, Trash2, Users } from "lucide-react";
 import { command } from "../../core/api";
 import { date, money, toCents } from "../../core/format";
 import { useApp } from "../../core/context";
@@ -12,6 +12,7 @@ import {
   ErrorBox,
   Field,
   Form,
+  IconActionButton,
   LoadMore,
   Modal,
   MoneyInput,
@@ -140,24 +141,33 @@ export function PurchasesPage() {
         }
       >
         {visibleSuppliers.length ? (
-          <DataTable headers={["Nombre", "Teléfono", "Compras", "Notas", ""]}>
+          <DataTable
+            headers={["Nombre", "Teléfono", "Compras", "Estado", "Notas", ""]}
+          >
             {visibleSuppliers.map((s) => (
               <tr key={s.id}>
                 <td>{s.name}</td>
                 <td>{s.phone || "—"}</td>
                 <td>{s.purchase_count ?? 0}</td>
+                <td>
+                  <span
+                    className={"status-pill " + (s.active ? "active" : "inactive")}
+                  >
+                    {s.active ? "Activo" : "Inactivo"}
+                  </span>
+                </td>
                 <td>{s.notes || "—"}</td>
                 <td>
                   <div className="row-actions">
-                    <Button
-                      variant="ghost compact"
+                    <IconActionButton
+                      label="Editar"
+                      icon={<Pencil size={15} />}
                       onClick={() => setModal({ supplier: s })}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      variant="ghost compact"
+                    />
+                    <IconActionButton
+                      label={s.active ? "Desactivar" : "Activar"}
                       busy={action.busy}
+                      icon={<Power size={15} />}
                       onClick={() =>
                         action.run(() =>
                           command("/admin/suppliers/" + s.id + "/status", {
@@ -165,16 +175,14 @@ export function PurchasesPage() {
                           }),
                         )
                       }
-                    >
-                      {s.active ? "Desactivar" : "Activar"}
-                    </Button>
+                    />
                     {!s.purchase_count && (
-                      <Button
-                        variant="ghost compact"
+                      <IconActionButton
+                        label="Eliminar"
+                        tone="danger"
+                        icon={<Trash2 size={15} />}
                         onClick={() => setModal({ deleteSupplier: s })}
-                      >
-                        Eliminar
-                      </Button>
+                      />
                     )}
                   </div>
                 </td>
