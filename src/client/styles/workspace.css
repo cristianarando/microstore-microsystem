@@ -76,6 +76,14 @@
   display: grid;
   place-items: center;
   color: var(--green);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.store-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .nav-caption {
   font-size: 9px;

@@ -73,6 +73,10 @@ textarea:focus {
   color: #fff;
   border-radius: 2px;
 }
+.store-avatar.has-logo {
+  background: #fff;
+  border: 1px solid #d8d8d8;
+}
 .brand-dot {
   color: var(--brand-accent);
 }
