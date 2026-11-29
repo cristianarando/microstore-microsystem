@@ -1,7 +1,7 @@
 import { can, useApp } from "../../core/context";
 import { api, command } from "../../core/api";
 import { fstr } from "../../core/hooks";
-import { Field, Form, Panel } from "../../components";
+import { ChoiceCards, Field, Form, Panel } from "../../components";
 import { normalizeMerchantWhatsapp } from "../../../shared/phone";
 
 export function StoreDetailsForm({
@@ -89,19 +89,20 @@ export function StoreDetailsForm({
               />
             </Field>
           </div>
-          <Field label="Color de marca">
-            <select
-              name="primary_color"
-              defaultValue={config.primary_color}
-              disabled={!owner}
-            >
-              <option value="#171717">Negro</option>
-              <option value="#23634c">Verde bosque</option>
-              <option value="#245d85">Azul profundo</option>
-              <option value="#6c4b80">Ciruela</option>
-              <option value="#8a5339">Terracota</option>
-            </select>
-          </Field>
+          <ChoiceCards
+            label="Color de marca"
+            name="primary_color"
+            defaultValue={config.primary_color}
+            disabled={!owner}
+            compact
+            options={[
+              { value: "#171717", label: "Negro", swatch: "#171717" },
+              { value: "#23634c", label: "Verde bosque", swatch: "#23634c" },
+              { value: "#245d85", label: "Azul profundo", swatch: "#245d85" },
+              { value: "#6c4b80", label: "Ciruela", swatch: "#6c4b80" },
+              { value: "#8a5339", label: "Terracota", swatch: "#8a5339" },
+            ]}
+          />
           <Field label="Dirección del local">
             <input
               name="address"

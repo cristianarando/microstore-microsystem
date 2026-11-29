@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Plus, ReceiptText, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, Wallet } from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { command } from "../../core/api";
 import { date, labels, money, toCents } from "../../core/format";
 import { fstr, useData, usePagedData } from "../../core/hooks";
 import {
   Button,
+  ChoiceCards,
   DataTable,
   Empty,
   ErrorBox,
@@ -272,12 +273,26 @@ export function CashPage() {
               })
             }
           >
-            <Field label="Tipo">
-              <select name="type">
-                <option value="IN">Ingreso de efectivo</option>
-                <option value="OUT">Retiro de efectivo</option>
-              </select>
-            </Field>
+            <ChoiceCards
+              label="Tipo"
+              name="type"
+              defaultValue="IN"
+              columns={2}
+              options={[
+                {
+                  value: "IN",
+                  label: "Ingreso de efectivo",
+                  description: "Suma al saldo en caja",
+                  icon: <ArrowDownLeft size={17} />,
+                },
+                {
+                  value: "OUT",
+                  label: "Retiro de efectivo",
+                  description: "Resta del saldo en caja",
+                  icon: <ArrowUpRight size={17} />,
+                },
+              ]}
+            />
             <Field label="Importe">
               <MoneyInput name="amount" />
             </Field>

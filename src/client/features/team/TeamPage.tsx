@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Package, Plus, ShieldCheck, ShoppingBag } from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { command } from "../../core/api";
 import { labels } from "../../core/format";
 import { useAction, useData } from "../../core/hooks";
 import {
   Button,
+  ChoiceCards,
   DataTable,
   Empty,
   ErrorBox,
@@ -14,8 +15,30 @@ import {
   Modal,
   PageHeading,
   SearchBox,
+  type ChoiceOption,
 } from "../../components";
 import { RecoveryLinkModal } from "../auth";
+
+const ROLE_OPTIONS: ChoiceOption[] = [
+  {
+    value: "SELLER",
+    label: "Vendedor / cajero",
+    description: "POS, pedidos, clientes y su propia caja",
+    icon: <ShoppingBag size={16} />,
+  },
+  {
+    value: "INVENTORY",
+    label: "Inventario",
+    description: "Existencias, compras y proveedores",
+    icon: <Package size={16} />,
+  },
+  {
+    value: "ADMIN",
+    label: "Administrador",
+    description: "Operación completa, gastos y reportes",
+    icon: <ShieldCheck size={16} />,
+  },
+];
 
 type TeamModal =
   | { kind: "create" }
@@ -195,13 +218,13 @@ export function TeamPage() {
                 autoComplete="new-password"
               />
             </Field>
-            <Field label="Rol">
-              <select name="role">
-                <option value="SELLER">Vendedor / cajero</option>
-                <option value="INVENTORY">Inventario</option>
-                <option value="ADMIN">Administrador</option>
-              </select>
-            </Field>
+            <ChoiceCards
+              label="Rol"
+              name="role"
+              defaultValue="SELLER"
+              columns={1}
+              options={ROLE_OPTIONS}
+            />
           </Form>
         </Modal>
       )}
@@ -235,13 +258,13 @@ export function TeamPage() {
                 required
               />
             </Field>
-            <Field label="Rol">
-              <select name="role" defaultValue={modal.item.role}>
-                <option value="SELLER">Vendedor / cajero</option>
-                <option value="INVENTORY">Inventario</option>
-                <option value="ADMIN">Administrador</option>
-              </select>
-            </Field>
+            <ChoiceCards
+              label="Rol"
+              name="role"
+              defaultValue={modal.item.role}
+              columns={1}
+              options={ROLE_OPTIONS}
+            />
             <p className="info-note">
               Si cambias el correo o el rol, se cerrarán sus sesiones activas.
             </p>
