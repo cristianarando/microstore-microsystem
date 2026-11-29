@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { command } from "../../core/api";
 import { money } from "../../core/format";
 import { can, useApp } from "../../core/context";
@@ -12,6 +12,7 @@ import {
   ErrorBox,
   Field,
   Form,
+  IconActionButton,
   Loading,
   LoadMore,
   Modal,
@@ -132,19 +133,18 @@ export function CustomersPage() {
                         Ver historial
                         <ChevronRight size={15} />
                       </Button>
-                      <Button
-                        variant="ghost compact"
+                      <IconActionButton
+                        label="Editar"
+                        icon={<Pencil size={15} />}
                         onClick={() => setModal({ kind: "edit", item: c })}
-                      >
-                        Editar
-                      </Button>
+                      />
                       {can(user, "finance") && Number(c.order_count) === 0 && (
-                        <Button
-                          variant="ghost compact"
+                        <IconActionButton
+                          label="Eliminar"
+                          tone="danger"
+                          icon={<Trash2 size={15} />}
                           onClick={() => setModal({ kind: "delete", item: c })}
-                        >
-                          Eliminar
-                        </Button>
+                        />
                       )}
                     </div>
                   </td>

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { command } from "../../core/api";
 import { money } from "../../core/format";
-import { Button, ErrorBox, Panel } from "../../components";
+import { Button, ErrorBox, IconActionButton, Panel } from "../../components";
 
 export function DeliveryZonesPanel({
   zones,
@@ -51,17 +51,15 @@ export function DeliveryZonesPanel({
           </span>
           {owner && (
             <div className="row-actions">
-              <Button
-                type="button"
-                variant="ghost compact"
+              <IconActionButton
+                label="Editar"
+                icon={<Pencil size={15} />}
                 onClick={() => onOpenModal({ editZone: z })}
-              >
-                Editar
-              </Button>
-              <Button
-                type="button"
-                variant="ghost compact"
+              />
+              <IconActionButton
+                label={z.active ? "Desactivar" : "Activar"}
                 busy={zoneBusy}
+                icon={<Power size={15} />}
                 onClick={async () => {
                   if (zoneBusy) return;
                   setZoneBusy(true);
@@ -77,16 +75,13 @@ export function DeliveryZonesPanel({
                     setZoneBusy(false);
                   }
                 }}
-              >
-                {z.active ? "Desactivar" : "Activar"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost compact"
+              />
+              <IconActionButton
+                label="Eliminar"
+                tone="danger"
+                icon={<Trash2 size={15} />}
                 onClick={() => onOpenModal({ deleteZone: z })}
-              >
-                Eliminar
-              </Button>
+              />
             </div>
           )}
         </div>

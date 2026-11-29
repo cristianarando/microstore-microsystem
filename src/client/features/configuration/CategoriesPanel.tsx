@@ -1,5 +1,5 @@
-import { Plus } from "lucide-react";
-import { Button, ErrorBox, Panel } from "../../components";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Button, ErrorBox, IconActionButton, Panel } from "../../components";
 
 export function CategoriesPanel({
   categories,
@@ -37,20 +37,17 @@ export function CategoriesPanel({
             </small>
           </span>
           <div className="row-actions">
-            <Button
-              type="button"
-              variant="ghost compact"
+            <IconActionButton
+              label="Editar"
+              icon={<Pencil size={15} />}
               onClick={() => onOpenModal({ editCategory: c })}
-            >
-              Editar
-            </Button>
-            <Button
-              type="button"
-              variant="ghost compact"
+            />
+            <IconActionButton
+              label="Eliminar"
+              tone="danger"
+              icon={<Trash2 size={15} />}
               onClick={() => onOpenModal({ deleteCategory: c })}
-            >
-              Eliminar
-            </Button>
+            />
           </div>
         </div>
       ))}

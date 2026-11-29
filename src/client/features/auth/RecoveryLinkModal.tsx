@@ -1,17 +1,39 @@
 import { useState } from "react";
+import { Link2 } from "lucide-react";
 import { api } from "../../core/api";
-import { Button, ErrorBox, Field, Form, Modal } from "../../components";
+import {
+  Button,
+  ErrorBox,
+  Field,
+  Form,
+  IconActionButton,
+  Modal,
+} from "../../components";
 
-export function RecoveryLinkModal({ userId }: { userId: string }) {
+export function RecoveryLinkModal({
+  userId,
+  compactIcon = false,
+}: {
+  userId: string;
+  compactIcon?: boolean;
+}) {
   const [open, setOpen] = useState(false),
     [url, setUrl] = useState(""),
     [copyError, setCopyError] = useState(""),
     [copied, setCopied] = useState(false);
   return (
     <>
-      <Button variant="ghost compact" onClick={() => setOpen(true)}>
-        Enlace de recuperación
-      </Button>
+      {compactIcon ? (
+        <IconActionButton
+          label="Enlace de recuperación"
+          icon={<Link2 size={15} />}
+          onClick={() => setOpen(true)}
+        />
+      ) : (
+        <Button variant="ghost compact" onClick={() => setOpen(true)}>
+          Enlace de recuperación
+        </Button>
+      )}
       {open && (
         <Modal
           title="Recuperación asistida por el propietario"
