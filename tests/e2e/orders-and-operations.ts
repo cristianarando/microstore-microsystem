@@ -9,6 +9,17 @@ export function registerOrdersAndOperations() {
     browser,
     page,
   }) => {
+    const eventsReady = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/admin/orders/events") &&
+        res.status() === 200,
+    );
+    await page.goto("/admin/pedidos");
+    await eventsReady;
+    await expect(
+      main(page).getByRole("heading", { name: "Pedidos", exact: true }),
+    ).toBeVisible();
+
     const shopper = await monitoredContext(browser, {
       baseURL: "http://localhost:8789",
       ignoreHTTPSErrors: true,
@@ -55,6 +66,12 @@ export function registerOrdersAndOperations() {
       const result = shop.locator(".last-order");
       await expect(result).toContainText("está registrada");
       journey.onlineCode = (await result.innerText()).match(/MS-\d{8}-[A-Z0-9]+/)![0];
+      await expect(
+        page.getByRole("complementary", { name: "Aviso de nuevo pedido" }),
+      ).toContainText(journey.onlineCode);
+      await expect(
+        page.getByRole("row").filter({ hasText: journey.onlineCode }),
+      ).toBeVisible();
       const whatsapp = result.getByRole("link", {
         name: "Abrir WhatsApp",
         exact: true,
@@ -81,7 +98,6 @@ export function registerOrdersAndOperations() {
     } finally {
       await shopper.close();
     }
-    await page.goto("/admin/pedidos");
     await expect(
       page.getByRole("row").filter({ hasText: journey.onlineCode }),
     ).toBeVisible();

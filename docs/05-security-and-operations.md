@@ -79,6 +79,7 @@ Generated securely with `pnpm setup:env` ([`scripts/setup-env.mjs`](../scripts/s
 2. **Scheduled maintenance tasks:**
    [`src/server/modules/operations/maintenance.ts`](../src/server/modules/operations/maintenance.ts) periodically expires unconfirmed online requests older than `store_config.pending_expiry_hours`, cleans expired rate-limit/idempotency rows, and prunes old backup runs according to retention limits.
 
-3. **Integrity verification & route catalog:**
+3. **Integrity verification, real-time notifications & route catalog:**
    - `/admin/respaldos` executes `GET /api/v1/admin/integrity`, running SQLite `foreign_key_check` plus ledger reconciliation comparing `inventory.on_hand` vs. `inventory_movements`, `inventory.reserved` vs. active orders, and `cash_sessions` vs. `cash_movements`.
-   - Browse the complete auto-generated inventory of all 119 API endpoints in [docs/reference/routes.md](reference/routes.md).
+   - `GET /api/v1/admin/orders/events` streams authenticated `sales`-scoped order notifications over Server-Sent Events (`text/event-stream`) with 25 s heartbeats and graceful socket teardown during server shutdown or backup restore.
+   - Browse the complete auto-generated inventory of all 120 API endpoints in [docs/reference/routes.md](reference/routes.md).

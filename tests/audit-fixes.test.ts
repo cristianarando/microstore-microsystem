@@ -688,4 +688,138 @@ describe("Audit fixes verification", () => {
     );
     expect(deleteUnusedCustomer.status).toBe(200);
   });
+
+  it("streams real-time SSE order events to authorized sales staff without duplicating replays", async () => {
+    // 1. Inventory-only staff cannot open the order SSE stream
+    const invEmail = "inv-sse-" + crypto.randomUUID().slice(0, 6) + "@audit.test";
+    const invUser = await req("/api/v1/admin/team", {
+      name: "Inventario SSE",
+      email: invEmail,
+      password: "Valid-password-1234",
+      role: "INVENTORY",
+    });
+    expect(invUser.status).toBe(200);
+    const invLogin = await req(
+      "/api/v1/auth/login",
+      { email: invEmail, password: "Valid-password-1234" },
+      { cookie: "" },
+    );
+    expect(invLogin.status).toBe(200);
+    const invCookie = invLogin.response.headers.get("set-cookie")!.split(";")[0];
+
+    const forbiddenSse = await store.fetch(
+      new Request(origin + "/api/v1/admin/orders/events", {
+        headers: { Origin: origin, Cookie: invCookie },
+      }),
+      "127.0.0.1",
+    );
+    expect(forbiddenSse.status).toBe(403);
+
+    // 2. Authorized sales/owner session opens SSE stream
+    const prodId = await createProduct("Producto SSE", [
+      {
+        sku: "SSE-01-" + crypto.randomUUID().slice(0, 6),
+        attributes: "Única",
+        price: 4200,
+        cost: 2000,
+        minimum: 1,
+        initial_stock: 10,
+      },
+    ]);
+    const variant = (await req("/api/v1/admin/products")).data.find(
+      (v: any) => v.product_id === prodId,
+    );
+
+    const controller = new AbortController();
+    const sseResponse = await store.fetch(
+      new Request(origin + "/api/v1/admin/orders/events", {
+        headers: { Origin: origin, Cookie: ownerCookie },
+        signal: controller.signal,
+      }),
+      "127.0.0.1",
+    );
+    expect(sseResponse.status).toBe(200);
+    expect(sseResponse.headers.get("content-type")).toContain("text/event-stream");
+    expect(sseResponse.headers.get("cache-control")).toContain("no-cache");
+
+    const reader = sseResponse.body!.getReader();
+    const decoder = new TextDecoder();
+    const buffer = { text: "" };
+    const readUntil = async (predicate: (text: string) => boolean) => {
+      const deadline = Date.now() + 5000;
+      while (!predicate(buffer.text)) {
+        if (Date.now() > deadline) {
+          throw new Error("Timed out waiting for SSE chunk: " + buffer.text);
+        }
+        const { value, done } = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("SSE read timeout")), 5000),
+          ),
+        ]);
+        if (done) break;
+        buffer.text += decoder.decode(value, { stream: true });
+      }
+      return buffer.text;
+    };
+
+    try {
+      await readUntil((t) => t.includes(": connected"));
+
+      // 3. Submit new online order and verify SSE broadcasts order.created
+      const idempotencyKey = crypto.randomUUID();
+      const orderPayload = {
+        items: [{ variant_id: variant.id, quantity: 1, expected_price: 4200 }],
+        customer: { name: "Cliente SSE", phone: "77700112" },
+        delivery_type: "PICKUP",
+      };
+      const firstOrder = await store.fetch(
+        new Request(origin + "/api/v1/public/orders", {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify(orderPayload),
+        }),
+        "127.0.0.1",
+      );
+      expect(firstOrder.status).toBe(201);
+      const created = await firstOrder.json();
+
+      await readUntil((t) => t.includes("event: order.created"));
+      expect(buffer.text).toContain(created.code);
+      expect(buffer.text).toContain("Cliente SSE");
+
+      // 4. Replaying same Idempotency-Key must not emit a duplicate order.created event
+      const replayOrder = await store.fetch(
+        new Request(origin + "/api/v1/public/orders", {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify(orderPayload),
+        }),
+        "127.0.0.1",
+      );
+      expect(replayOrder.status).toBe(200);
+      expect((await replayOrder.json()).id).toBe(created.id);
+
+      const transitionRes = await req(
+        "/api/v1/admin/orders/" + created.id + "/transition",
+        { status: "CONFIRMED", version: 1 },
+      );
+      expect(transitionRes.status).toBe(200);
+
+      await readUntil((t) => t.includes("event: order.updated"));
+      const createdMatches = buffer.text.match(/event: order\.created/g) ?? [];
+      expect(createdMatches).toHaveLength(1);
+    } finally {
+      controller.abort();
+      await reader.cancel().catch(() => {});
+    }
+  });
 });

@@ -76,6 +76,7 @@ flowchart TD
     MRep["reporting (searchable audit log, period reports, JSON/CSV exports)"]
     MOps["operations (SQL integrity checks, AES-GCM backups, maintenance)"]
     MSF["storefront (public catalog API, variant filters, sitemap/robots/SSR SEO)"]
+    MEvt["core/events.ts (per-database SSE pub/sub for GET /admin/orders/events)"]
   end
 
   Core["src/server/core/ + src/runtime/ + src/shared/"]
@@ -94,7 +95,7 @@ The React client separates infrastructure (`core/`) and shared UI primitives (`c
 flowchart TD
   Root["main.tsx -> app.tsx (AppContext, online listener, gated /auth/me on /admin & /pos)"]
   Routes["routes.tsx (Central declarative route table)"]
-  Shell["features/shell (AdminShell, Guard, navigation.ts)"]
+  Shell["features/shell (AdminShell + store logo switcher, live SSE order listener, Guard)"]
   SF["features/storefront (Home, Catalog, Product, Cart, Checkout, Tracking)"]
 
   subgraph Features["Admin & POS Features"]
