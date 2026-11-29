@@ -3,6 +3,96 @@ import { Search } from "lucide-react";
 import { Button } from "./Button";
 import { ErrorBox } from "./Feedback";
 
+export type ChoiceOption = {
+  value: string;
+  label: string;
+  description?: string;
+  icon?: React.ReactNode;
+  swatch?: string;
+};
+
+/** Tactile visible radio-card selector for small fixed option sets. */
+export function ChoiceCards({
+  label,
+  name,
+  options,
+  value,
+  defaultValue,
+  onChange,
+  disabled = false,
+  compact = false,
+  columns,
+  hint,
+}: {
+  label: string;
+  name: string;
+  options: ChoiceOption[];
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  disabled?: boolean;
+  compact?: boolean;
+  columns?: 1 | 2 | 3;
+  hint?: string;
+}) {
+  const fallbackDefault = defaultValue ?? options[0]?.value;
+  return (
+    <fieldset
+      className={
+        "choice-field" +
+        (compact ? " compact" : "") +
+        (columns ? ` cols-${columns}` : "")
+      }
+      disabled={disabled}
+    >
+      <legend>{label}</legend>
+      <div className="choice-grid">
+        {options.map((opt) => {
+          const controlled = value !== undefined;
+          return (
+            <label key={opt.value} className="choice-card">
+              <input
+                type="radio"
+                name={name}
+                value={opt.value}
+                aria-label={opt.label}
+                {...(controlled
+                  ? {
+                      checked: value === opt.value,
+                      onChange: () => onChange?.(opt.value),
+                    }
+                  : {
+                      defaultChecked: fallbackDefault === opt.value,
+                      onChange: onChange
+                        ? () => onChange(opt.value)
+                        : undefined,
+                    })}
+              />
+              <span className="choice-radio" aria-hidden="true" />
+              {opt.swatch ? (
+                <span
+                  className="choice-swatch"
+                  style={{ backgroundColor: opt.swatch }}
+                  aria-hidden="true"
+                />
+              ) : opt.icon ? (
+                <span className="choice-icon" aria-hidden="true">
+                  {opt.icon}
+                </span>
+              ) : null}
+              <span className="choice-copy">
+                <strong>{opt.label}</strong>
+                {opt.description && <small>{opt.description}</small>}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {hint && <small className="choice-hint">{hint}</small>}
+    </fieldset>
+  );
+}
+
 export function Field({
   label,
   children,
