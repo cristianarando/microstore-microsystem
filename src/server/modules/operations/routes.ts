@@ -130,8 +130,12 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
     );
   }
   const currentSchema = await schema(c.env.DB);
-  const beforeMap = {
+  const beforeLifecycle = {
     ...currentSchema,
+    suppliers: currentSchema.suppliers.filter((column) => column !== "active"),
+  };
+  const beforeMap = {
+    ...beforeLifecycle,
     store_config: currentSchema.store_config.filter(
       (column) => column !== "maps_url" && column !== "maps_embed",
     ),
@@ -157,9 +161,14 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
   if (
     snapshot.version !== VERSION ||
     snapshot.source_installation !== body.expected_source ||
-    ![currentSchema, beforeMap, beforeTender, beforeOptions, beforeZones].some(
-      (s) => suppliedSchema === JSON.stringify(s),
-    )
+    ![
+      currentSchema,
+      beforeLifecycle,
+      beforeMap,
+      beforeTender,
+      beforeOptions,
+      beforeZones,
+    ].some((s) => suppliedSchema === JSON.stringify(s))
   )
     throw new Problem(
       409,

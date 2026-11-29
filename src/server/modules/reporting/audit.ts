@@ -1,15 +1,49 @@
 import { Hono } from "hono";
 import { auditLabels } from "../../../shared/audit-labels";
 import { foldSearch } from "../../../shared/product-search";
-import { authorize, type AppEnv } from "../../core/contracts";
+import { authorize, Problem, type AppEnv } from "../../core/contracts";
 import { pageRows, searchWords } from "../../core/pagination";
+
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+function boliviaDayStart(day: string) {
+  const date = new Date(day + "T00:00:00-04:00");
+  if (Number.isNaN(date.getTime()))
+    throw new Problem(422, "DATE_INVALID", "Usa fechas en formato AAAA-MM-DD.");
+  return date;
+}
 
 export const auditRoutes = new Hono<AppEnv>();
 
 auditRoutes.get("/audit", async (c) => {
   authorize(c.get("user"), "owner");
+  const start = c.req.query("start")?.trim() || "",
+    end = c.req.query("end")?.trim() || "",
+    actorId = c.req.query("actor_id")?.trim() || "";
+  if ((start && !isoDate.test(start)) || (end && !isoDate.test(end)))
+    throw new Problem(422, "DATE_INVALID", "Usa fechas en formato AAAA-MM-DD.");
+  if (start && end && start > end)
+    throw new Problem(
+      422,
+      "DATE_RANGE",
+      "La fecha inicial no puede ser posterior a la fecha final.",
+    );
   const predicates: string[] = [];
   const params: unknown[] = [];
+  if (start) {
+    predicates.push("a.created_at >= ?");
+    params.push(boliviaDayStart(start).toISOString());
+  }
+  if (end) {
+    predicates.push("a.created_at < ?");
+    params.push(new Date(boliviaDayStart(end).getTime() + 86400000).toISOString());
+  }
+  if (actorId === "public") {
+    predicates.push("a.actor_id IS NULL");
+  } else if (actorId) {
+    predicates.push("a.actor_id = ?");
+    params.push(actorId);
+  }
   for (const word of searchWords(c.req.query("q"))) {
     const folded = foldSearch(word);
     const matchingPrefixes = Object.entries(auditLabels)

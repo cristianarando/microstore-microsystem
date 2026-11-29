@@ -1,6 +1,6 @@
 # 04 — Data Model & Transactional Invariants
 
-Microstore persists state in **SQLite** configured with `WAL` journaling and `PRAGMA foreign_keys = ON`. The schema consists of **38 application tables** managed through 8 checked-in SQL migrations under [`drizzle/`](../drizzle/0000_initial.sql). Complete column-by-column definitions and exact DDL triggers are generated into [docs/reference/schema.md](reference/schema.md).
+Microstore persists state in **SQLite** configured with `WAL` journaling and `PRAGMA foreign_keys = ON`. The schema consists of **38 application tables** managed through 9 checked-in SQL migrations under [`drizzle/`](../drizzle/0000_initial.sql) (`0000` through `0008`). Complete column-by-column definitions and exact DDL triggers are generated into [docs/reference/schema.md](reference/schema.md).
 
 ## 1. Entity-Relationship Diagrams by Domain
 
@@ -51,6 +51,12 @@ erDiagram
     integer quantity
     integer unit_cost
     text created_at
+  }
+  suppliers {
+    text id PK
+    text name
+    text phone
+    integer active
   }
 ```
 
@@ -187,10 +193,11 @@ erDiagram
 2. **Optimistic guards inside atomic batches (`transaction_guards`):**
    Critical transactions evaluate preconditions (`available >= quantity`, expected `version`, or non-negative drawer balance) by inserting conditional expressions into `transaction_guards` with a `CHECK` constraint; a failing predicate immediately aborts and rolls back the entire transaction.
 
-3. **Non-destructive deletion semantics:**
+3. **Non-destructive deletion & lifecycle semantics:**
    - Deleting an in-use category returns `409 CATEGORY_IN_USE` unless called with `?detach=1`, which sets `products.category_id = NULL` rather than cascading onto products.
    - Deleting a delivery zone sets `orders.delivery_zone_id = NULL` while retaining immutable snapshots (`delivery_zone_name`, `delivery_fee`) on historical orders.
    - Products are archived (`products.archived = 1`) rather than hard-deleted so historical line items, returns, and inventory movements remain intact.
+   - Employees (`users`), suppliers (`suppliers`), and customers (`customers`) allow permanent deletion strictly when zero historical audit/order/purchase references exist (`409 USER_HAS_HISTORY`, `409 SUPPLIER_HAS_PURCHASES`, `409 CUSTOMER_HAS_ORDERS`); otherwise staff and inactive suppliers (`active = 0`, enforced by `0008_lifecycle_controls.sql`) remain in read-only archival views to preserve historical attribution.
 
 4. **Migration checksum verification at boot:**
    On startup (`src/runtime/store.ts`), Microstore validates SHA-256 hashes of every `drizzle/*.sql` file against applied migration records. Applied migrations must never be edited retroactively; schema changes always append a new migration file.

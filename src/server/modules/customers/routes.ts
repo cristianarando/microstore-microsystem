@@ -1,5 +1,9 @@
 import { Hono } from "hono";
-import { authorize, type AppEnv } from "../../core/contracts";
+import { z } from "zod";
+import { normalizeCustomerPhone } from "../../../shared/phone";
+import { authorize, Problem, text, type AppEnv } from "../../core/contracts";
+import { atomic, guard, one, sql } from "../../core/db";
+import { key } from "../../core/idempotency";
 import { pageRows, searchWords } from "../../core/pagination";
 
 export const customerRoutes = new Hono<AppEnv>();
@@ -34,6 +38,100 @@ customerRoutes.get("/customers/:id/orders", async (c) => {
       c.env.DB,
       "SELECT id,code,status,total,created_at FROM orders WHERE customer_id=? ORDER BY created_at DESC",
       c.req.param("id"),
+    ),
+  );
+});
+
+customerRoutes.patch("/customers/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "sales");
+  const raw = z
+      .object({
+        name: text,
+        phone: z.string().min(1).max(40),
+      })
+      .parse(await c.req.json()),
+    id = c.req.param("id"),
+    db = c.env.DB,
+    phone = normalizeCustomerPhone(raw.phone);
+  if (!phone)
+    throw new Problem(
+      422,
+      "PHONE_INVALID",
+      "Ingresa un celular boliviano válido.",
+    );
+  if (!(await one(db, "SELECT id FROM customers WHERE id=?", id)))
+    throw new Problem(404, "NOT_FOUND", "Cliente no encontrado.");
+  const duplicate = await one(
+    db,
+    "SELECT id FROM customers WHERE substr(phone,-8)=? AND name=? COLLATE NOCASE AND id<>?",
+    phone.slice(-8),
+    raw.name,
+    id,
+  );
+  if (duplicate)
+    throw new Problem(
+      409,
+      "CUSTOMER_DUPLICATE",
+      "Ya existe otro cliente registrado con ese nombre y teléfono.",
+    );
+  const body = { name: raw.name, phone };
+  return c.json(
+    await atomic(
+      db,
+      "customer-edit:" + id,
+      key(c),
+      body,
+      { ok: true },
+      [
+        guard(db, "EXISTS(SELECT 1 FROM customers WHERE id=?)", id),
+        sql(
+          db,
+          "UPDATE customers SET name=?,phone=? WHERE id=?",
+          body.name,
+          body.phone,
+          id,
+        ),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+customerRoutes.delete("/customers/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "finance");
+  const id = c.req.param("id"),
+    db = c.env.DB;
+  if (!(await one(db, "SELECT id FROM customers WHERE id=?", id)))
+    throw new Problem(404, "NOT_FOUND", "Cliente no encontrado.");
+  if (await one(db, "SELECT id FROM orders WHERE customer_id=? LIMIT 1", id))
+    throw new Problem(
+      409,
+      "CUSTOMER_HAS_ORDERS",
+      "Este cliente tiene pedidos registrados y no se puede eliminar.",
+    );
+  return c.json(
+    await atomic(
+      db,
+      "customer-delete:" + id,
+      key(c),
+      { id },
+      { ok: true },
+      [
+        guard(
+          db,
+          "EXISTS(SELECT 1 FROM customers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM orders WHERE customer_id=?)",
+          id,
+          id,
+        ),
+        sql(db, "DELETE FROM customers WHERE id=?", id),
+      ],
+      user,
+      c.get("requestId"),
+      id,
     ),
   );
 });

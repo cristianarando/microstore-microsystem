@@ -510,4 +510,182 @@ describe("Audit fixes verification", () => {
     expect(detail.data.cancellation_refund.reference).toBe("REF-QA-77");
     expect(detail.data.cancellation_refund.note).toBe("Devolución comprobada");
   });
+
+  it("supports team editing, supplier/customer lifecycle guards, zero-history deletion, and audit date/actor filters", async () => {
+    // 1. Unused employee can be edited and permanently deleted
+    const tempEmail = "temp-" + crypto.randomUUID().slice(0, 6) + "@audit.test";
+    const createdTemp = await req("/api/v1/admin/team", {
+      name: "Temporal QA",
+      email: tempEmail,
+      password: "Valid-password-1234",
+      role: "SELLER",
+    });
+    expect(createdTemp.status).toBe(200);
+    const tempId = createdTemp.data.id as string;
+
+    const updatedEmail = "edited-" + crypto.randomUUID().slice(0, 6) + "@audit.test";
+    const editedTemp = await req(
+      "/api/v1/admin/team/" + tempId,
+      { name: "Temporal Editado", email: updatedEmail, role: "INVENTORY" },
+      { method: "PATCH" },
+    );
+    expect(editedTemp.status).toBe(200);
+
+    const teamListBefore = (await req("/api/v1/admin/team")).data;
+    const tempRow = teamListBefore.find((u: any) => u.id === tempId);
+    expect(tempRow.name).toBe("Temporal Editado");
+    expect(tempRow.role).toBe("INVENTORY");
+    expect(tempRow.has_history).toBe(0);
+
+    const deletedTemp = await req("/api/v1/admin/team/" + tempId, undefined, {
+      method: "DELETE",
+    });
+    expect(deletedTemp.status, JSON.stringify(deletedTemp.data)).toBe(200);
+
+    // 2. Employee with login/audit history cannot be hard-deleted, must be deactivated
+    const activeEmail = "active-" + crypto.randomUUID().slice(0, 6) + "@audit.test";
+    const createdActive = await req("/api/v1/admin/team", {
+      name: "Empleado Historial",
+      email: activeEmail,
+      password: "Valid-password-1234",
+      role: "SELLER",
+    });
+    expect(createdActive.status).toBe(200);
+    const activeId = createdActive.data.id as string;
+
+    const loginActive = await req(
+      "/api/v1/auth/login",
+      { email: activeEmail, password: "Valid-password-1234" },
+      { cookie: "" },
+    );
+    expect(loginActive.status).toBe(200);
+
+    const deleteWithHistory = await req("/api/v1/admin/team/" + activeId, undefined, {
+      method: "DELETE",
+    });
+    expect(deleteWithHistory.status).toBe(409);
+    expect(deleteWithHistory.data.code).toBe("USER_HAS_HISTORY");
+
+    // 3. Audit filters: actor_id (staff & public) and valid/invalid Bolivia date ranges
+    const byActor = await req("/api/v1/admin/audit?actor_id=" + activeId);
+    expect(byActor.status).toBe(200);
+    expect(byActor.data.length).toBeGreaterThan(0);
+    expect(byActor.data.every((a: any) => a.actor_id === activeId)).toBe(true);
+
+    const byPublic = await req("/api/v1/admin/audit?actor_id=public");
+    expect(byPublic.status).toBe(200);
+    expect(byPublic.data.length).toBeGreaterThan(0);
+    expect(byPublic.data.every((a: any) => a.actor_id === null)).toBe(true);
+
+    const boliviaToday = new Date(Date.now() - 4 * 3600_000).toISOString().slice(0, 10);
+    const byDate = await req(`/api/v1/admin/audit?start=${boliviaToday}&end=${boliviaToday}`);
+    expect(byDate.status).toBe(200);
+    expect(byDate.data.length).toBeGreaterThan(0);
+
+    const invalidDateRange = await req("/api/v1/admin/audit?start=2026-12-10&end=2026-12-01");
+    expect(invalidDateRange.status).toBe(422);
+    expect(invalidDateRange.data.code).toBe("DATE_RANGE");
+
+    // 4. Supplier status toggle, purchase guard on inactive supplier, and zero-purchase deletion
+    const prodId = await createProduct("Producto Proveedor", [
+      {
+        sku: "SUP-QA-" + crypto.randomUUID().slice(0, 6),
+        attributes: "Única",
+        price: 3000,
+        cost: 1500,
+        minimum: 1,
+        initial_stock: 2,
+      },
+    ]);
+    const variant = (await req("/api/v1/admin/products")).data.find(
+      (v: any) => v.product_id === prodId,
+    );
+
+    const supUsed = await req("/api/v1/admin/suppliers", {
+      name: "Proveedor Con Compra",
+      phone: "70001122",
+      notes: "Activo",
+    });
+    expect(supUsed.status).toBe(200);
+    const supUsedId = supUsed.data.id as string;
+
+    expect(
+      (
+        await req("/api/v1/admin/suppliers/" + supUsedId + "/status", {
+          active: false,
+        })
+      ).status,
+    ).toBe(200);
+
+    const blockedPurchase = await req("/api/v1/admin/purchases", {
+      supplier_id: supUsedId,
+      items: [{ variant_id: variant.id, quantity: 3, cost: 1400 }],
+    });
+    expect(blockedPurchase.status).toBe(409);
+    expect(blockedPurchase.data.code).toBe("SUPPLIER_INACTIVE");
+
+    expect(
+      (
+        await req("/api/v1/admin/suppliers/" + supUsedId + "/status", {
+          active: true,
+        })
+      ).status,
+    ).toBe(200);
+    const createdPurchase = await req("/api/v1/admin/purchases", {
+      supplier_id: supUsedId,
+      items: [{ variant_id: variant.id, quantity: 3, cost: 1400 }],
+    });
+    expect(createdPurchase.status).toBe(200);
+
+    const deleteUsedSupplier = await req(
+      "/api/v1/admin/suppliers/" + supUsedId,
+      undefined,
+      { method: "DELETE" },
+    );
+    expect(deleteUsedSupplier.status).toBe(409);
+    expect(deleteUsedSupplier.data.code).toBe("SUPPLIER_HAS_PURCHASES");
+
+    const supUnused = await req("/api/v1/admin/suppliers", {
+      name: "Proveedor Sin Compra",
+      phone: "",
+      notes: "",
+    });
+    expect(
+      (
+        await req("/api/v1/admin/suppliers/" + supUnused.data.id, undefined, {
+          method: "DELETE",
+        })
+      ).status,
+    ).toBe(200);
+
+    // 5. Customer editing & zero-order deletion guard
+    const customers = (await req("/api/v1/admin/customers")).data;
+    const withOrders = customers.find((c: any) => Number(c.order_count) > 0);
+    expect(withOrders).toBeTruthy();
+    const editCustomer = await req(
+      "/api/v1/admin/customers/" + withOrders.id,
+      { name: "Luis QA Actualizado", phone: "76543219" },
+      { method: "PATCH" },
+    );
+    expect(editCustomer.status).toBe(200);
+    const deleteWithOrders = await req(
+      "/api/v1/admin/customers/" + withOrders.id,
+      undefined,
+      { method: "DELETE" },
+    );
+    expect(deleteWithOrders.status).toBe(409);
+    expect(deleteWithOrders.data.code).toBe("CUSTOMER_HAS_ORDERS");
+
+    const unusedCustomerId = crypto.randomUUID();
+    await db
+      .prepare("INSERT INTO customers VALUES(?,?,?,?)")
+      .bind(unusedCustomerId, "Cliente Sin Pedidos", "+59171234567", new Date().toISOString())
+      .run();
+    const deleteUnusedCustomer = await req(
+      "/api/v1/admin/customers/" + unusedCustomerId,
+      undefined,
+      { method: "DELETE" },
+    );
+    expect(deleteUnusedCustomer.status).toBe(200);
+  });
 });
