@@ -2,24 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
+  Bell,
   ChevronDown,
   LogOut,
   Menu,
   Plus,
   Store,
+  X,
 } from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { api } from "../../core/api";
-import { labels } from "../../core/format";
+import { labels, money } from "../../core/format";
 import { LoginPage, staffHome } from "../auth";
 import { adminNavItems, breadcrumbLabels } from "./navigation";
+import { useOrderEvents } from "./use-order-events";
 
 export function AdminShell() {
-  const { user, setUser, store } = useApp(),
+  const { user, setUser, store, refresh } = useApp(),
     [mobile, setMobile] = useState(false),
     [logoFailed, setLogoFailed] = useState(false),
     location = useLocation(),
     navigate = useNavigate();
+  const { liveOrder, dismissLiveOrder } = useOrderEvents({
+    enabled: Boolean(user && can(user, "sales")),
+    onSync: refresh,
+  });
   const menuButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const lastLocation = useRef(location.key);
@@ -174,6 +181,41 @@ export function AdminShell() {
             </span>
           </div>
         </header>
+        {liveOrder && (
+          <aside
+            className="live-order-alert"
+            aria-live="polite"
+            aria-label="Aviso de nuevo pedido"
+          >
+            <Bell size={16} aria-hidden="true" />
+            <div className="live-order-copy">
+              <strong>Nuevo pedido online · {liveOrder.code}</strong>
+              <span>
+                {liveOrder.customer_name} · {money(liveOrder.total)} ·{" "}
+                {liveOrder.delivery_type === "DELIVERY"
+                  ? "Delivery"
+                  : "Retiro en tienda"}
+              </span>
+            </div>
+            {location.pathname !== "/admin/pedidos" && (
+              <Link
+                className="button secondary compact"
+                to="/admin/pedidos"
+                onClick={dismissLiveOrder}
+              >
+                Ver pedidos
+              </Link>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Descartar aviso"
+              onClick={dismissLiveOrder}
+            >
+              <X size={16} />
+            </button>
+          </aside>
+        )}
         <main
           ref={main}
           tabIndex={-1}
