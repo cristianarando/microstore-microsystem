@@ -17,11 +17,16 @@ import { adminNavItems, breadcrumbLabels } from "./navigation";
 export function AdminShell() {
   const { user, setUser, store } = useApp(),
     [mobile, setMobile] = useState(false),
+    [logoFailed, setLogoFailed] = useState(false),
     location = useLocation(),
     navigate = useNavigate();
   const menuButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const lastLocation = useRef(location.key);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [store?.logo_key]);
 
   useEffect(() => {
     if (lastLocation.current !== location.key && mobile) {
@@ -53,6 +58,7 @@ export function AdminShell() {
   );
   const currentTitle =
     breadcrumbLabels[location.pathname] ?? "Administración";
+  const hasLogo = Boolean(store?.logo_key && !logoFailed);
 
   return (
     <div className="app-shell">
@@ -65,8 +71,16 @@ export function AdminShell() {
           <span className="brand-dot">.</span>
         </Link>
         <div className="store-switch">
-          <div className="store-avatar">
-            <Store size={19} />
+          <div className={"store-avatar" + (hasLogo ? " has-logo" : "")}>
+            {hasLogo ? (
+              <img
+                alt=""
+                src={"/api/v1/public/images/" + store.logo_key}
+                onError={() => setLogoFailed(true)}
+              />
+            ) : (
+              <Store size={19} />
+            )}
           </div>
           <div>
             <strong>{store?.name ?? "Mi comercio"}</strong>
