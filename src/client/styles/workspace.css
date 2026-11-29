@@ -227,6 +227,32 @@
 .topbar .compact {
   font-size: 11px;
 }
+.live-order-alert {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 34px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #202020;
+}
+.live-order-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.live-order-copy strong {
+  font-size: 12px;
+  color: #171717;
+}
+.live-order-copy span {
+  font-size: 11px;
+  color: #555555;
+}
 .mobile-menu {
   display: none;
 }
