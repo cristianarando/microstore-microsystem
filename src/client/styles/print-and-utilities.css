@@ -1,0 +1,322 @@
+@media print {
+  body > * {
+    display: none !important;
+  }
+  body > #print-receipt {
+    display: block !important;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 15px;
+    max-width: 80mm;
+    color: black;
+  }
+  #print-receipt strong {
+    display: block;
+    font-size: 11px;
+  }
+  #print-receipt h2 {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  #print-receipt p {
+    border-bottom: 1px dashed #888;
+    padding: 9px 0;
+  }
+  #print-receipt h3 {
+    padding: 12px 0;
+  }
+  dialog {
+    display: none !important;
+  }
+  body:has(dialog[open]) {
+    overflow: visible !important;
+  }
+  @page {
+    margin: 8mm;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.panel-body {
+  padding: 0 22px 24px;
+}
+.panel-body > p {
+  margin-bottom: 15px;
+}
+.agent-text {
+  max-width: 350px;
+  white-space: normal;
+}
+.secret-code {
+  display: block;
+  overflow-wrap: anywhere;
+  background: #f4f4f4;
+  padding: 18px;
+  margin: 15px 0;
+  letter-spacing: 2px;
+}
+.recovery-codes {
+  font-size: 14px;
+  line-height: 1.8;
+  background: #f6f6f6;
+  padding: 20px;
+}
+.recovery-panel {
+  padding: 30px;
+  width: min(500px, 100%);
+}
+.recovery-panel h1 {
+  font-size: 23px;
+  margin-bottom: 25px;
+}
+.variant-controls > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.variant-controls small {
+  display: block;
+  margin-top: 4px;
+}
+.purchase-line-editor {
+  display: grid;
+  grid-template-columns: 2fr 0.6fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 15px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.purchase-line-editor .field {
+  margin-bottom: 0;
+}
+@media (max-width: 650px) {
+  .purchase-line-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+  .purchase-line-editor > .field:first-child {
+    grid-column: 1/-1;
+  }
+}
+/* Improve text contrast and reading size for operational screens. */
+:root {
+  --muted: #686868;
+}
+.muted,
+small,
+.breadcrumb,
+.page-heading p,
+.stat-label,
+.stat > small,
+.panel-heading p,
+.table-toolbar > .muted,
+.field > span,
+.field > small,
+.workspace-footer,
+.nav-caption,
+.sidebar nav a,
+.powered,
+.powered strong,
+.chart-summary span,
+.chart-empty span,
+.chart-empty strong,
+.cash-summary > span,
+.cash-summary > p,
+.info-note,
+.task-list small,
+th,
+td,
+td > small,
+td div > small,
+.product-cell strong,
+.visibility,
+.mini-stats span,
+.empty p,
+.empty h3,
+.tabs button,
+.cart-line-info small,
+.cart-customer small,
+.cart-empty p,
+.cart-empty h3,
+.cart-checkout > small,
+.store-catalog .page-heading p,
+.store-product > small,
+.store-footer,
+.store-footer span,
+.product-detail > p,
+.tracking-card > p,
+.legal,
+.store-how p,
+.store-how h3 {
+  color: #686868;
+}
+.low {
+  color: #865511 !important;
+}
+.positive {
+  color: #515151 !important;
+}
+.badge.pending_confirmation,
+.badge.ordered,
+.badge.partially_received {
+  color: #785512;
+}
+.badge.confirmed,
+.badge.fulfilled,
+.badge.received {
+  color: #535353;
+}
+.badge.ready {
+  color: #315d7b;
+}
+.badge.out_for_delivery {
+  color: #65427d;
+}
+.badge.cancelled {
+  color: #8b493a;
+}
+.badge.cancelled_remainder {
+  background: #f8e9e3;
+  color: #8b493a;
+}
+.notice {
+  color: #735d2c;
+}
+.notice.success {
+  color: #595959;
+}
+.visibility.active {
+  color: #5b5b5b;
+}
+.stat-label,
+.stat > small,
+.panel-heading p,
+.info-note,
+th,
+td > small,
+td div > small,
+.task-list small,
+.subtle-link,
+.channel,
+.badge,
+.nav-caption,
+.powered,
+.search input,
+.table-toolbar select,
+.table-toolbar > .muted,
+.category-filters button,
+.stock-number small,
+.product-art > span,
+.cart-line-info small,
+.cart-line-info > span,
+.cart-line-end > strong,
+.cart-checkout > div,
+.cart-checkout > small,
+.store-product > small,
+.store-header nav,
+.store-how p,
+.store-footer span,
+.eyebrow,
+.store-benefits span,
+.date-chip,
+.report-bars > div,
+.setting-row small {
+  font-size: 12px;
+}
+.sidebar nav a,
+td,
+.field > span,
+.product-cell strong,
+.pos-product strong,
+.pos-product small,
+.store-product > strong {
+  font-size: 13px;
+}
+.store-hero p,
+.store-hero .eyebrow,
+.store-benefits span,
+.store-hero em,
+.store-catalog .page-heading h2,
+.store-product > strong,
+.store-product > div:last-child,
+.store-how h3,
+.store-footer > div:first-child > strong,
+.store-footer small {
+  color: #606060;
+}
+.table-scroll th {
+  min-height: 44px;
+}
+.button.compact,
+.quantity-stepper button {
+  min-height: 36px;
+}
+.store-product {
+  display: block;
+}
+.welcome-strip p {
+  color: #606060;
+}
+.store-announcement {
+  font-size: 12px;
+}
+.online-indicator {
+  font-size: 12px;
+  color: #616161;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #606060;
+  outline-offset: 3px;
+}
+
+.sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sidebar-bottom {
+  flex-shrink: 0;
+}
+.sidebar nav a {
+  flex-shrink: 0;
+}
+.tracking-payment {
+  margin: 24px 0;
+}
+.tracking-payment img {
+  max-width: 220px;
+  width: 100%;
+  margin: 15px auto;
+  display: block;
+}
+.recovery-url {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 100px;
+  margin-bottom: 15px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

@@ -1,0 +1,278 @@
+import { useState } from "react";
+import { Plus, Users } from "lucide-react";
+import { command } from "../../core/api";
+import { date, money, toCents } from "../../core/format";
+import { useApp } from "../../core/context";
+import { useData, usePagedData } from "../../core/hooks";
+import {
+  Badge,
+  Button,
+  DataTable,
+  Empty,
+  ErrorBox,
+  Field,
+  Form,
+  LoadMore,
+  Modal,
+  MoneyInput,
+  PageHeading,
+  Panel,
+} from "../../components";
+import { PurchaseCreateModal } from "./PurchaseCreateModal";
+
+export function PurchasesPage() {
+  const { revision, refresh } = useApp(),
+    {
+      data: purchases,
+      error,
+      hasMore,
+      loadingMore,
+      loadMore,
+    } = usePagedData<any>("/admin/purchases", revision),
+    { data: suppliers } = useData<any[]>("/admin/suppliers", revision),
+    { data: products } = useData<any[]>("/admin/products", revision),
+    [modal, setModal] = useState<any>(null);
+  return (
+    <>
+      <PageHeading
+        title="Compras y proveedores"
+        description="Planifica tu reposición. El stock cambia únicamente al recibir mercadería."
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setModal("supplier")}>
+              <Users size={16} />
+              Nuevo proveedor
+            </Button>
+            <Button onClick={() => setModal("purchase")}>
+              <Plus size={16} />
+              Nueva compra
+            </Button>
+          </>
+        }
+      />
+      <ErrorBox message={error} />
+      {purchases?.length ? (
+        <div className="purchase-grid">
+          {purchases.map((p) => (
+            <Panel
+              title={p.supplier}
+              description={date(p.created_at)}
+              action={
+                <div className="row-actions">
+                  <Badge status={p.status} />
+                  {["ORDERED", "PARTIALLY_RECEIVED"].includes(p.status) && (
+                    <Button
+                      variant="ghost compact"
+                      onClick={() => setModal({ cancelPurchase: p })}
+                    >
+                      Cancelar pendiente
+                    </Button>
+                  )}
+                </div>
+              }
+              key={p.id}
+            >
+              <DataTable
+                headers={["Producto", "Pedido", "Recibido", "Costo", ""]}
+              >
+                {p.items.map((i: any) => (
+                  <tr key={i.id}>
+                    <td>
+                      <strong>{i.name}</strong>
+                      <small>{i.sku}</small>
+                    </td>
+                    <td>{i.quantity}</td>
+                    <td>{i.received}</td>
+                    <td>{money(i.cost)}</td>
+                    <td>
+                      {i.received < i.quantity &&
+                        p.status !== "CANCELLED_REMAINDER" && (
+                          <Button
+                            variant="secondary compact"
+                            onClick={() => setModal({ purchase: p, item: i })}
+                          >
+                            Recibir
+                          </Button>
+                        )}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </Panel>
+          ))}
+          <LoadMore
+            hasMore={hasMore}
+            loading={loadingMore}
+            onLoadMore={loadMore}
+          />
+        </div>
+      ) : (
+        <div className="panel">
+          <Empty
+            title="Planifica tu próxima compra"
+            description="Registra un proveedor y crea una orden. Puedes recibirla en partes."
+          />
+        </div>
+      )}
+      <Panel
+        title="Proveedores"
+        description={`${suppliers?.length ?? 0} registrados`}
+      >
+        {suppliers?.length ? (
+          <DataTable headers={["Nombre", "Teléfono", "Notas", ""]}>
+            {suppliers.map((s) => (
+              <tr key={s.id}>
+                <td>{s.name}</td>
+                <td>{s.phone || "—"}</td>
+                <td>{s.notes || "—"}</td>
+                <td>
+                  <Button
+                    variant="ghost compact"
+                    onClick={() => setModal({ supplier: s })}
+                  >
+                    Editar
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        ) : (
+          <Empty
+            title="Aún no hay proveedores"
+            description="Añade los contactos que abastecen tu negocio."
+          />
+        )}
+      </Panel>
+      {modal === "supplier" && (
+        <Modal title="Nuevo proveedor" onClose={() => setModal(null)}>
+          <Form
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) => command("/admin/suppliers", Object.fromEntries(f))}
+          >
+            <Field label="Nombre">
+              <input name="name" required />
+            </Field>
+            <Field label="Teléfono">
+              <input name="phone" />
+            </Field>
+            <Field label="Notas">
+              <textarea name="notes" />
+            </Field>
+          </Form>
+        </Modal>
+      )}
+      {modal === "purchase" && (
+        <PurchaseCreateModal
+          products={products}
+          suppliers={suppliers}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.supplier && (
+        <Modal title="Editar proveedor" onClose={() => setModal(null)}>
+          <Form
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) =>
+              command(
+                "/admin/suppliers/" + modal.supplier.id,
+                Object.fromEntries(f),
+                "PATCH",
+              )
+            }
+          >
+            <Field label="Nombre">
+              <input name="name" defaultValue={modal.supplier.name} required />
+            </Field>
+            <Field label="Teléfono">
+              <input name="phone" defaultValue={modal.supplier.phone} />
+            </Field>
+            <Field label="Notas">
+              <textarea name="notes" defaultValue={modal.supplier.notes} />
+            </Field>
+          </Form>
+        </Modal>
+      )}
+      {modal?.item && (
+        <Modal title="Recibir mercadería" onClose={() => setModal(null)}>
+          <p>
+            {modal.item.name} · Pendiente:{" "}
+            {modal.item.quantity - modal.item.received} unidades.
+          </p>
+          <Form
+            submit="Confirmar recepción"
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) =>
+              command("/admin/purchases/" + modal.purchase.id + "/receive", {
+                item_id: modal.item.id,
+                quantity: Number(f.get("quantity")),
+                cost: toCents(f.get("cost")),
+              })
+            }
+          >
+            <Field label="Cantidad recibida">
+              <input
+                name="quantity"
+                type="number"
+                min="1"
+                max={modal.item.quantity - modal.item.received}
+                defaultValue={modal.item.quantity - modal.item.received}
+                required
+              />
+            </Field>
+            <Field label="Costo unitario real">
+              <MoneyInput name="cost" defaultValue={modal.item.cost / 100} />
+            </Field>
+            <p className="info-note">
+              Se actualizará el stock y el costo medio ponderado.
+            </p>
+          </Form>
+        </Modal>
+      )}
+      {modal?.cancelPurchase && (
+        <Modal
+          title="Cancelar cantidades pendientes"
+          onClose={() => setModal(null)}
+        >
+          <Form
+            submit="Cancelar pendiente"
+            onCancel={() => setModal(null)}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+            onSubmit={(f) =>
+              command(
+                "/admin/purchases/" +
+                  modal.cancelPurchase.id +
+                  "/cancel-remainder",
+                {
+                  version: modal.cancelPurchase.version,
+                  reason: String(f.get("reason")),
+                },
+              )
+            }
+          >
+            <Field label="Motivo">
+              <textarea name="reason" minLength={3} required />
+            </Field>
+            <p className="notice">
+              Las recepciones ya registradas conservan su stock e historial.
+            </p>
+          </Form>
+        </Modal>
+      )}
+    </>
+  );
+}

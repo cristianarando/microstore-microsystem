@@ -1,0 +1,680 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/account/mfa/confirm",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 293
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/mfa/disable",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 368
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/mfa/enroll",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 257
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/mfa/recovery-codes",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 443
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/password",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 156
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/recovery-links/:id",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 397
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/account/security",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 144
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/account/sessions",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 198
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/account/sessions/:id/revoke",
+    "source": "src/server/modules/auth/account.ts",
+    "line": 220
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/attachments/:id",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 231
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/audit",
+    "source": "src/server/modules/reporting/audit.ts",
+    "line": 9
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/backups",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 19
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/backups",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 30
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/backups/:id/download",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 37
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/backups/:id/manifest",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 74
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/backups/:id/media",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 57
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/cash/current",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 22
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/cash/movements",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 51
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/cash/movements",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 187
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/cash/sessions",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 37
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/cash/sessions",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 76
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/cash/sessions/:id/close",
+    "source": "src/server/modules/cash/sessions.ts",
+    "line": 108
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/categories",
+    "source": "src/server/modules/catalog/categories.ts",
+    "line": 22
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/categories",
+    "source": "src/server/modules/catalog/categories.ts",
+    "line": 35
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/categories/:id",
+    "source": "src/server/modules/catalog/categories.ts",
+    "line": 77
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/categories/:id",
+    "source": "src/server/modules/catalog/categories.ts",
+    "line": 54
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/config",
+    "source": "src/server/modules/store/config.ts",
+    "line": 21
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/config",
+    "source": "src/server/modules/store/config.ts",
+    "line": 26
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/config/images/:kind",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 111
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/config/images/:kind",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 104
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/customers",
+    "source": "src/server/modules/customers/routes.ts",
+    "line": 7
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/customers/:id/orders",
+    "source": "src/server/modules/customers/routes.ts",
+    "line": 29
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/delivery-zones",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 19
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/delivery-zones",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 33
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/delivery-zones/:id",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 115
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/delivery-zones/:id",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 86
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/delivery-zones/:id/toggle",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 60
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/expenses",
+    "source": "src/server/modules/cash/expenses.ts",
+    "line": 19
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/expenses",
+    "source": "src/server/modules/cash/expenses.ts",
+    "line": 41
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/expenses/:id/attachments",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 218
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/expenses/:id/attachments",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 164
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/expenses/:id/settle",
+    "source": "src/server/modules/cash/expenses.ts",
+    "line": 101
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/exports/:resource",
+    "source": "src/server/modules/reporting/exports.ts",
+    "line": 21
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/images/:key",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 253
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/imports/products/commit",
+    "source": "src/server/modules/catalog/imports.ts",
+    "line": 96
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/imports/products/history",
+    "source": "src/server/modules/catalog/imports.ts",
+    "line": 146
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/imports/products/preview",
+    "source": "src/server/modules/catalog/imports.ts",
+    "line": 91
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/integrity",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 89
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/inventory/adjustments",
+    "source": "src/server/modules/inventory/stock.ts",
+    "line": 32
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/inventory/movements",
+    "source": "src/server/modules/inventory/stock.ts",
+    "line": 10
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/orders",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 42
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/orders/:id",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 100
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/orders/:id/payments",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 318
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/orders/:id/refund",
+    "source": "src/server/modules/orders/returns.ts",
+    "line": 198
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/orders/:id/returns",
+    "source": "src/server/modules/orders/returns.ts",
+    "line": 20
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/orders/:id/transition",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 139
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/orders/counts",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 73
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/orders/recent",
+    "source": "src/server/modules/orders/admin-routes.ts",
+    "line": 90
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/products",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 65
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/products",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 171
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/products/:id",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 191
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/products/:id/archive",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 303
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/products/:id/images",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 100
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/products/:id/unarchive",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 362
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/products/:id/variants",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 392
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/purchases",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 85
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/purchases",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 108
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/purchases/:id/cancel-remainder",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 259
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/purchases/:id/receive",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 168
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/reports",
+    "source": "src/server/modules/reporting/reports.ts",
+    "line": 8
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/returns/:id/refund",
+    "source": "src/server/modules/orders/returns.ts",
+    "line": 124
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/suppliers",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 10
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/suppliers",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 15
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/suppliers/:id",
+    "source": "src/server/modules/inventory/purchases.ts",
+    "line": 49
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/team",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 19
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/team",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 29
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/team/:id/password",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 115
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/team/:id/status",
+    "source": "src/server/modules/team/routes.ts",
+    "line": 76
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/variants/:id/status",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 463
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/login",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 73
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/logout",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 169
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/me",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 162
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/recovery/confirm",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 192
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/recovery/request",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 184
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/setup",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 18
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/status",
+    "source": "src/server/modules/auth/routes.ts",
+    "line": 11
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health",
+    "source": "src/server/modules/index.ts",
+    "line": 66
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/backup",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 108
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/operations/backups/:id/download",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 368
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/operations/backups/:id/manifest",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 354
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/operations/backups/:id/media",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 386
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/maintenance",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 350
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/restore/:id/finish",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 295
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/restore/:id/media",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 268
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/restore/:id/step",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 209
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/restore/start",
+    "source": "src/server/modules/operations/routes.ts",
+    "line": 113
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/pos/checkout",
+    "source": "src/server/modules/pos/routes.ts",
+    "line": 55
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/pos/review",
+    "source": "src/server/modules/pos/routes.ts",
+    "line": 31
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/availability",
+    "source": "src/server/modules/storefront/routes.ts",
+    "line": 131
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/categories",
+    "source": "src/server/modules/catalog/categories.ts",
+    "line": 10
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/delivery-zones",
+    "source": "src/server/modules/store/delivery-zones.ts",
+    "line": 10
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/images/:key",
+    "source": "src/server/modules/media/routes.ts",
+    "line": 141
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/orders",
+    "source": "src/server/modules/orders/public-requests.ts",
+    "line": 39
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/product/:id",
+    "source": "src/server/modules/storefront/routes.ts",
+    "line": 149
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/products",
+    "source": "src/server/modules/catalog/products.ts",
+    "line": 16
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/public/quote",
+    "source": "src/server/modules/orders/public-requests.ts",
+    "line": 238
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/selection",
+    "source": "src/server/modules/storefront/routes.ts",
+    "line": 20
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/store",
+    "source": "src/server/modules/store/config.ts",
+    "line": 12
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/track/:token",
+    "source": "src/server/modules/orders/public-requests.ts",
+    "line": 188
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/variant-filters",
+    "source": "src/server/modules/storefront/routes.ts",
+    "line": 113
+  },
+  {
+    "method": "GET",
+    "path": "/robots.txt",
+    "source": "src/server/modules/storefront/seo.ts",
+    "line": 29
+  },
+  {
+    "method": "GET",
+    "path": "/sitemap-products/:page",
+    "source": "src/server/modules/storefront/seo.ts",
+    "line": 75
+  },
+  {
+    "method": "GET",
+    "path": "/sitemap.xml",
+    "source": "src/server/modules/storefront/seo.ts",
+    "line": 50
+  }
+]

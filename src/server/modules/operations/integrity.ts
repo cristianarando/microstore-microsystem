@@ -1,0 +1,98 @@
+import type { Database } from "../../../runtime/contracts";
+import { one, rows } from "../../core/db";
+
+export const VERSION = "1.0.0";
+
+export const backupTables = [
+  "store_config",
+  "users",
+  "categories",
+  "products",
+  "variants",
+  "inventory",
+  "suppliers",
+  "customers",
+  "delivery_zones",
+  "orders",
+  "order_items",
+  "cash_sessions",
+  "payments",
+  "purchases",
+  "purchase_items",
+  "purchase_receipts",
+  "returns",
+  "refunds",
+  "expenses",
+  "cash_movements",
+  "inventory_movements",
+  "order_history",
+  "audit_logs",
+  "idempotency",
+  "import_jobs",
+  "account_security",
+  "recovery_codes",
+  "attachments",
+  "refund_details",
+] as const;
+
+export type Snapshot = {
+  version: string;
+  schema: Record<string, string[]>;
+  created_at: string;
+  source_installation: string;
+  tables: Record<string, Record<string, any>[]>;
+  media: { key: string; backup_key: string; checksum: string; size: number }[];
+};
+
+export const digest = async (buffer: ArrayBuffer) =>
+  Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+
+export async function schema(db: Database) {
+  const result: Record<string, string[]> = {};
+  for (const table of backupTables)
+    result[table] = (await rows(db, `PRAGMA table_info(${table})`)).map(
+      (c) => c.name,
+    );
+  return result;
+}
+
+export async function auditRevision(db: Database) {
+  return JSON.stringify(
+    await one(
+      db,
+      "SELECT COUNT(*) AS count,MAX(rowid) AS last FROM audit_logs",
+    ),
+  );
+}
+
+export async function integrity(db: Database) {
+  const fk = await rows(db, "PRAGMA foreign_key_check"),
+    physical = await rows(
+      db,
+      "SELECT variant_id FROM inventory i WHERE on_hand<>COALESCE((SELECT SUM(delta) FROM inventory_movements m WHERE m.variant_id=i.variant_id),0)",
+    ),
+    reservations = await rows(
+      db,
+      "SELECT variant_id FROM inventory i WHERE reserved<>COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.variant_id=i.variant_id AND o.status IN('CONFIRMED','READY','OUT_FOR_DELIVERY')),0)",
+    ),
+    cash = await rows(
+      db,
+      "SELECT id FROM cash_sessions s WHERE closed_at IS NOT NULL AND (expected<>opening+COALESCE((SELECT SUM(amount) FROM cash_movements m WHERE m.session_id=s.id),0) OR difference<>counted-expected)",
+    ),
+    sqlite = await rows(db, "PRAGMA quick_check");
+  return {
+    ok:
+      !fk.length &&
+      !physical.length &&
+      !reservations.length &&
+      !cash.length &&
+      sqlite.every((r) => Object.values(r)[0] === "ok"),
+    foreign_key_errors: fk.length,
+    physical_errors: physical.length,
+    reservation_errors: reservations.length,
+    cash_errors: cash.length,
+  };
+}

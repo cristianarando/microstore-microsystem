@@ -1,0 +1,279 @@
+import { useState } from "react";
+import {
+  ChartNoAxesCombined,
+  Download,
+  ReceiptText,
+  ShoppingBag,
+  Wallet,
+} from "lucide-react";
+import { can, useApp } from "../../core/context";
+import { labels, money, today } from "../../core/format";
+import { useData } from "../../core/hooks";
+import {
+  DataTable,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHeading,
+  Panel,
+  Stat,
+} from "../../components";
+
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+export function ReportsPage() {
+  const { revision, user } = useApp(),
+    [start, setStart] = useState(today().slice(0, 7) + "-01"),
+    [end, setEnd] = useState(today()),
+    [resource, setResource] = useState("orders");
+
+  const validDates = isoDate.test(start) && isoDate.test(end) && start <= end;
+  const dateError =
+    !isoDate.test(start) || !isoDate.test(end)
+      ? "Selecciona una fecha inicial y una fecha final válidas."
+      : start > end
+        ? "Selecciona un rango de fechas válido (Desde debe ser anterior o igual a Hasta)."
+        : "";
+
+  const {
+    data: r,
+    error,
+    loading,
+  } = useData(
+    validDates ? "/admin/reports?start=" + start + "&end=" + end : null,
+    revision,
+  );
+
+  return (
+    <>
+      <PageHeading
+        title="Reportes"
+        description="Números claros para tomar mejores decisiones."
+        actions={
+          <>
+            <input
+              type="date"
+              aria-label="Desde"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+            <span>hasta</span>
+            <input
+              type="date"
+              aria-label="Hasta"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </>
+        }
+      />
+      <ErrorBox message={dateError || error} />
+      {loading && validDates ? (
+        <Loading />
+      ) : (
+        r &&
+        validDates && (
+          <>
+            <div className="stats-grid">
+              <Stat
+                label="Ventas netas"
+                value={money(r.sales - r.returned)}
+                description="Ventas entregadas − devoluciones del período"
+                icon={ShoppingBag}
+              />
+              <Stat
+                label="Cobros netos"
+                value={money(
+                  r.payments.reduce((s: number, p: any) => s + p.amount, 0) -
+                    r.refunds.reduce((s: number, p: any) => s + p.amount, 0),
+                )}
+                description="Cobros − dinero reembolsado en el período"
+                icon={Wallet}
+              />
+              <Stat
+                label="Margen bruto estimado"
+                value={
+                  r.unknown_cost || r.returned_unknown
+                    ? "Costo no determinado"
+                    : money(
+                        r.sales -
+                          r.delivery -
+                          r.returned -
+                          (r.cogs ?? 0) +
+                          r.returned_cogs,
+                      )
+                }
+                description="Venta de productos − costo neto; sin delivery"
+                icon={ChartNoAxesCombined}
+              />
+              <Stat
+                label="Gastos registrados"
+                value={money(r.expenses)}
+                description="Pagados y pendientes por fecha del gasto"
+                icon={ReceiptText}
+              />
+            </div>
+            <div className="dashboard-grid">
+              <Panel
+                title="Ventas por día"
+                description="Solo pedidos entregados · hora de Bolivia"
+              >
+                {r.trend.length ? (
+                  <div className="report-bars">
+                    {r.trend.map((d: any) => (
+                      <div key={d.day}>
+                        <span>{d.day}</span>
+                        <div>
+                          <i
+                            style={{
+                              width:
+                                Math.max(
+                                  2,
+                                  (d.amount /
+                                    Math.max(
+                                      ...r.trend.map((t: any) => t.amount),
+                                    )) *
+                                    100,
+                                ) + "%",
+                            }}
+                          />
+                        </div>
+                        <strong>{money(d.amount)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <Empty
+                    title="Sin ventas en este período"
+                    description="Ajusta el rango de fechas para explorar tu actividad."
+                  />
+                )}
+              </Panel>
+              <Panel
+                title="Cobros por medio"
+                description="QR y transferencia verificados manualmente"
+              >
+                <DataTable headers={["Método", "Cobrado", "Reembolsado"]}>
+                  {["CASH", "BANK_TRANSFER", "BANK_QR"].map((m) => (
+                    <tr key={m}>
+                      <td>{labels[m]}</td>
+                      <td>
+                        {money(
+                          r.payments.find((p: any) => p.method === m)?.amount ??
+                            0,
+                        )}
+                      </td>
+                      <td>
+                        {money(
+                          r.refunds.find((p: any) => p.method === m)?.amount ??
+                            0,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </Panel>
+              <Panel
+                title="Productos más vendidos"
+                description="Unidades netas de devoluciones sobre ventas del período"
+              >
+                <DataTable headers={["Producto", "Unidades", "Importe"]}>
+                  {r.top.map((p: any) => (
+                    <tr key={p.sku}>
+                      <td>
+                        <strong>{p.name}</strong>
+                        <small>
+                          {p.sku}
+                          {p.attributes && p.attributes !== "Única"
+                            ? " · " + p.attributes
+                            : ""}
+                        </small>
+                      </td>
+                      <td>{p.units}</td>
+                      <td>{money(p.amount)}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </Panel>
+              <Panel
+                title="Stock bajo"
+                description="Disponibilidad actual, independiente del período"
+              >
+                <DataTable headers={["Producto", "Disponible", "Mínimo"]}>
+                  {r.low.map((p: any) => (
+                    <tr key={p.sku}>
+                      <td>
+                        <strong>{p.name}</strong>
+                        <small>
+                          {p.sku}
+                          {p.attributes && p.attributes !== "Única"
+                            ? " · " + p.attributes
+                            : ""}
+                        </small>
+                      </td>
+                      <td className="low">{p.available}</td>
+                      <td>{p.minimum}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </Panel>
+            </div>
+            <p className="info-note">
+              El margen es una estimación gerencial. No incluye impuestos,
+              contabilidad fiscal ni costo de delivery. Las devoluciones se
+              reconocen en la fecha de devolución; los rankings muestran el
+              estado neto actual de las ventas seleccionadas.
+            </p>
+          </>
+        )
+      )}
+      {can(user, "owner") && (
+        <Panel
+          title="Exportar mis datos"
+          description="Archivo JSON autorizado del historial completo de esta instalación"
+        >
+          <div className="inline-form">
+            <select
+              aria-label="Datos para exportar"
+              value={resource}
+              onChange={(e) => setResource(e.target.value)}
+            >
+              {[
+                ["orders", "Pedidos y ventas"],
+                ["products", "Catálogo e inventario"],
+                ["customers", "Clientes"],
+                ["inventory", "Movimientos de inventario"],
+                ["expenses", "Gastos"],
+                ["payments", "Cobros"],
+                ["returns", "Devoluciones"],
+                ["refunds", "Reembolsos"],
+                ["cash", "Sesiones de caja"],
+                ["audit", "Auditoría"],
+              ].map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+            <a
+              className="button secondary"
+              href={"/api/v1/admin/exports/" + resource}
+              download
+            >
+              <Download size={16} />
+              Descargar JSON
+            </a>
+            <a
+              className="button secondary"
+              href={"/api/v1/admin/exports/" + resource + "?format=csv"}
+              download
+            >
+              <Download size={16} />
+              Descargar CSV
+            </a>
+          </div>
+        </Panel>
+      )}
+    </>
+  );
+}

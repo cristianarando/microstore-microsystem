@@ -1,0 +1,132 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { mapLocation } from "../../../shared/branch-map";
+import { normalizeMerchantWhatsapp } from "../../../shared/phone";
+import { authorize, text, type AppEnv } from "../../core/contracts";
+import { atomic, guard, one, sql } from "../../core/db";
+import { key } from "../../core/idempotency";
+
+export const publicStoreRoutes = new Hono<AppEnv>();
+export const storeConfigRoutes = new Hono<AppEnv>();
+
+publicStoreRoutes.get("/store", async (c) =>
+  c.json(
+    (await one(
+      c.env.DB,
+      "SELECT name,whatsapp,address,maps_url,maps_embed,hours,currency,primary_color,logo_key,qr_key,privacy,terms,pickup_enabled,delivery_enabled,payment_cash,payment_transfer,payment_qr,maintenance_mode FROM store_config WHERE id=1",
+    )) ?? { name: "Microstore", currency: "BOB" },
+  ),
+);
+
+storeConfigRoutes.get("/config", async (c) => {
+  authorize(c.get("user"), "finance");
+  return c.json(await one(c.env.DB, "SELECT * FROM store_config WHERE id=1"));
+});
+
+storeConfigRoutes.patch("/config", async (c) => {
+  const user = c.get("user");
+  authorize(user, "owner");
+  const body = z
+    .object({
+      name: text,
+      whatsapp: z.string().transform((value, ctx) => {
+        const normalized = normalizeMerchantWhatsapp(value);
+        if (!normalized) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Usa 591 y ocho dígitos de celular.",
+          });
+          return z.NEVER;
+        }
+        return normalized;
+      }),
+      address: z.string().max(500),
+      maps_url: z
+        .string()
+        .max(4096)
+        .transform((v, ctx) => {
+          const url = mapLocation(v, false);
+          if (url === null)
+            ctx.addIssue({
+              code: "custom",
+              message: "Introduce un enlace válido de Google Maps.",
+            });
+          return url;
+        })
+        .optional(),
+      maps_embed: z
+        .string()
+        .max(8192)
+        .transform((v, ctx) => {
+          const url = mapLocation(v, true);
+          if (url === null)
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "Copia el código de Google Maps desde Compartir → Insertar un mapa.",
+            });
+          return url;
+        })
+        .optional(),
+      hours: z.string().max(500),
+      privacy: z.string().max(5000),
+      terms: z.string().max(5000),
+      primary_color: z.enum([
+        "#171717",
+        "#23634c",
+        "#245d85",
+        "#6c4b80",
+        "#8a5339",
+      ]),
+      pickup_enabled: z.boolean().optional(),
+      delivery_enabled: z.boolean().optional(),
+      payment_cash: z.boolean().optional(),
+      payment_transfer: z.boolean().optional(),
+      payment_qr: z.boolean().optional(),
+      maintenance_mode: z.boolean().optional(),
+      pending_expiry_hours: z.number().int().min(1).max(720).optional(),
+      version: z.number().int(),
+    })
+    .parse(await c.req.json());
+  return c.json(
+    await atomic(
+      c.env.DB,
+      "config",
+      key(c),
+      body,
+      { ok: true },
+      [
+        guard(
+          c.env.DB,
+          "EXISTS(SELECT 1 FROM store_config WHERE id=1 AND version=?)",
+          body.version,
+        ),
+        sql(
+          c.env.DB,
+          "UPDATE store_config SET name=?,whatsapp=?,address=?,maps_url=COALESCE(?,maps_url),maps_embed=COALESCE(?,maps_embed),hours=?,privacy=?,terms=?,primary_color=?,pickup_enabled=COALESCE(?,pickup_enabled),delivery_enabled=COALESCE(?,delivery_enabled),payment_cash=COALESCE(?,payment_cash),payment_transfer=COALESCE(?,payment_transfer),payment_qr=COALESCE(?,payment_qr),maintenance_mode=COALESCE(?,maintenance_mode),pending_expiry_hours=COALESCE(?,pending_expiry_hours),version=version+1 WHERE id=1",
+          body.name,
+          body.whatsapp,
+          body.address,
+          body.maps_url ?? null,
+          body.maps_embed ?? null,
+          body.hours,
+          body.privacy,
+          body.terms,
+          body.primary_color,
+          ...[
+            body.pickup_enabled,
+            body.delivery_enabled,
+            body.payment_cash,
+            body.payment_transfer,
+            body.payment_qr,
+            body.maintenance_mode,
+          ].map((v) => (v === undefined ? null : v ? 1 : 0)),
+          body.pending_expiry_hours ?? null,
+        ),
+      ],
+      user,
+      c.get("requestId"),
+      "store",
+    ),
+  );
+});

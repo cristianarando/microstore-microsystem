@@ -1,0 +1,49 @@
+{
+  "name": "blueshift-microstore",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/build-server.mjs",
+    "test": "vitest run",
+    "db:migrate": "node --env-file-if-exists=.env dist/server/index.js --migrate",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed.mjs",
+    "check": "tsc --noEmit",
+    "test:e2e": "pnpm build && playwright test",
+    "docs:reference": "node scripts/generate-docs.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
+    "start": "node --env-file-if-exists=.env dist/server/index.js",
+    "setup:env": "node scripts/setup-env.mjs",
+    "backup": "python scripts/store-transfer.py",
+    "verify:artifact": "node scripts/verify-artifact.mjs",
+    "release:package": "python scripts/package-release.py"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.1",
+    "fast-png": "^8.0.0",
+    "hono": "^4.10.4",
+    "lucide-react": "^0.552.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.5",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.0",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.0",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=24.10.0",
+    "pnpm": ">=10.0.0"
+  }
+}

@@ -1,0 +1,54 @@
+/* The homepage selection stays in one row; only the catalog uses a grid. */
+.featured-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 75px) / 6);
+  gap: 15px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 14px;
+}
+.featured-track::-webkit-scrollbar {
+  display: none;
+}
+.featured-track .store-product {
+  scroll-snap-align: start;
+}
+.featured-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: #626262;
+}
+.featured-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 1100px) {
+  .featured-track {
+    grid-auto-columns: calc((100% - 45px) / 4);
+  }
+}
+@media (max-width: 650px) {
+  .featured-track {
+    grid-auto-columns: calc((100% - 15px) / 2);
+  }
+}
+
+.menu-scrim { display: none; }
+@media (max-width: 650px) {
+  .menu-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    z-index: 19;
+    border: 0;
+    background: #16161655;
+  }
+}

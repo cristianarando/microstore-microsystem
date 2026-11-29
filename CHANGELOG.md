@@ -1,0 +1,47 @@
+# Changelog
+
+## Featured carousel correction
+
+- Separate the home page’s bounded “Destacados” carousel from the complete searchable catalog at `/catalogo`.
+- Add responsive horizontal scrolling, accessible previous/next controls, keyboard access and category deep links.
+- Extend the browser scenario to verify the eight-product limit, full catalog access, carousel boundaries and category reload persistence.
+
+## Editorial interface
+
+- Adapt the storefront to the supplied monochrome reference: dark cover, horizontal navigation, visual categories, compact catalog actions, editorial links and structured contact/footer sections.
+- Apply the neutral theme to administration, POS, forms, tracking and account screens while retaining semantic status colors.
+- Use actual merchant categories, photos and contact settings; preserve variant selection, cart recovery, quotes and all transactional behavior.
+- Add responsive category/header/browser coverage; update the source review package without publishing to the merchant URL.
+
+## 1.0.0 source review corrections
+
+- Correct cumulative discount allocation, large encrypted snapshot encoding and Unicode pagination.
+- Invalidate stale reset links and pending MFA enrollments on credential/status changes; guard concurrent MFA state transitions and rate-limit enrollment confirmation.
+- Enforce enabled payment methods on online collections and isolate retained POS responses by cashier, including legacy key migration.
+- Extend regression coverage to 71 runtime/domain/client/route tests and 25 browser scenarios, including closed-cash-session restoration.
+- Record the review, evidence and operational boundaries in English. This review package has not been deployed to the merchant installation.
+
+## Documentation handbook
+
+- Complete English installation, module-by-module operations, configuration/roles, CSV, reports, MFA, development, testing, troubleshooting, costs and deployment/recovery guidance.
+- Generate a source-linked inventory of every HTTP handler and a full schema dictionary from isolated migrations.
+- Add a manual review workbook, reusable documentation checks and a source package suitable for code-editor review.
+- Correct earlier notes about pagination, CSV grouping, recovery and operational prerequisites; keep runtime behavior unchanged.
+
+## 1.0.0 browser acceptance correction
+
+- Fix every admin/POS section resolving to the missing-section fallback by moving the shared layout to a single route tree with an outlet.
+- Add 20 route regression cases and 23 Chromium UI scenarios backed by isolated D1/R2; collect mobile/desktop/print screenshots and automated WCAG results across every authenticated screen and the catalog.
+- Correct accessible field names, low-contrast stock hints/account initials, offline login status, handled Spanish connection/clipboard feedback, and quote recovery when catalog prices are unchanged.
+- Add repeatable browser testing and retained reports/artifacts to CI. Preserve the merchant database and existing installation credentials.
+
+## 1.0.0
+
+- Complete account controls: self-service password changes, revocable sessions, TOTP MFA, digest-only recovery codes and one-use owner-assisted recovery links.
+- Harden raster uploads through bounded server-side decompression, CRC validation, pixel decoding and metadata-free re-encoding; keep expense images private.
+- Add exact integer valuation/refund rules, stable keyset list pagination and streaming JSON/CSV exports.
+- Complete variant activation, multi-line purchases, pending-quantity cancellation, payment/delivery controls and maintenance mode.
+- Add server quotes, product SEO/canonical/Open Graph/JSON-LD, sitemap/robots and a safe versioned PWA shell.
+- Preserve financial/order retry intent until durable UI recovery state is recorded.
+- Add encrypted business/media backups, resumable isolated restoration, reconciliation, operational tools and scheduled-handler implementation.
+- Verify local automated tests and a hosted D1/R2 import/concurrency/cash/return/restore drill. Record outstanding merchant, physical-device and hosting acceptance requirements explicitly.

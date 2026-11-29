@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  LogOut,
+  Menu,
+  Plus,
+  Store,
+} from "lucide-react";
+import { can, useApp } from "../../core/context";
+import { api } from "../../core/api";
+import { labels } from "../../core/format";
+import { LoginPage, staffHome } from "../auth";
+import { adminNavItems, breadcrumbLabels } from "./navigation";
+
+export function AdminShell() {
+  const { user, setUser, store } = useApp(),
+    [mobile, setMobile] = useState(false),
+    location = useLocation(),
+    navigate = useNavigate();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const lastLocation = useRef(location.key);
+
+  useEffect(() => {
+    if (lastLocation.current !== location.key && mobile) {
+      setMobile(false);
+      main.current?.focus({ preventScroll: true });
+    }
+    lastLocation.current = location.key;
+  }, [location.key, mobile]);
+
+  useEffect(() => {
+    if (!mobile) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobile(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobile]);
+
+  if (!user) return <LoginPage />;
+
+  const workspaceItems = adminNavItems.filter(
+    (item) => item.group === "workspace" && can(user, item.permission),
+  );
+  const managementItems = adminNavItems.filter(
+    (item) => item.group === "management" && can(user, item.permission),
+  );
+  const currentTitle =
+    breadcrumbLabels[location.pathname] ?? "Administración";
+
+  return (
+    <div className="app-shell">
+      <aside
+        id="admin-sidebar"
+        className={"sidebar " + (mobile ? "mobile-open" : "")}
+      >
+        <Link to={staffHome(user.role)} className="wordmark">
+          <span className="brand-symbol">m</span>microstore
+          <span className="brand-dot">.</span>
+        </Link>
+        <div className="store-switch">
+          <div className="store-avatar">
+            <Store size={19} />
+          </div>
+          <div>
+            <strong>{store?.name ?? "Mi comercio"}</strong>
+            <small>Comercio · Bolivia</small>
+          </div>
+          <ChevronDown size={16} />
+        </div>
+        <div className="nav-caption">ESPACIO DE TRABAJO</div>
+        <nav>
+          {workspaceItems.map(({ path, label, icon: Icon }) => (
+            <NavLink end={path === "/admin"} key={path} to={path}>
+              <Icon size={19} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="nav-caption management-caption">ADMINISTRACIÓN</div>
+        <nav>
+          {managementItems.map(({ path, label, icon: Icon }) => (
+            <NavLink key={path} to={path}>
+              <Icon size={19} />
+              {label}
+            </NavLink>
+          ))}
+          <Link to="/" target="_blank">
+            <Store size={19} />
+            Ver mi tienda
+            <ArrowUpRight size={15} className="nav-external" />
+          </Link>
+        </nav>
+        <div className="sidebar-bottom">
+          <span className="avatar">{user.name.slice(0, 2).toUpperCase()}</span>
+          <div>
+            <strong>{user.name}</strong>
+            <small>{labels[user.role]}</small>
+          </div>
+          <button
+            className="icon-button"
+            aria-label="Cerrar sesión"
+            onClick={async () => {
+              await api("/auth/logout", { method: "POST", body: "{}" });
+              setUser(null);
+              navigate("/admin");
+            }}
+          >
+            <LogOut size={17} />
+          </button>
+        </div>
+        <div className="powered">
+          una herramienta de <strong>blueshift ↗</strong>
+        </div>
+      </aside>
+      {mobile && (
+        <button
+          className="menu-scrim"
+          aria-label="Cerrar menú"
+          onClick={() => {
+            setMobile(false);
+            menuButton.current?.focus();
+          }}
+        />
+      )}
+      <div className="workspace">
+        <header className="topbar">
+          <div>
+            <button
+              className="icon-button mobile-menu"
+              ref={menuButton}
+              aria-label="Abrir menú"
+              aria-controls="admin-sidebar"
+              aria-expanded={mobile}
+              onClick={() => setMobile(!mobile)}
+            >
+              <Menu size={20} />
+            </button>
+            <span className="breadcrumb">
+              Mi comercio <span>/</span> <strong>{currentTitle}</strong>
+            </span>
+          </div>
+          <div className="topbar-actions">
+            <span className="online-indicator" data-online={navigator.onLine}>
+              <i /> {navigator.onLine ? "Sistema en línea" : "Sin conexión"}
+            </span>
+            {can(user, "sales") && location.pathname !== "/pos" && (
+              <Link className="button compact" to="/pos">
+                <Plus size={16} /> Nueva venta
+              </Link>
+            )}
+            <span className="avatar small">
+              {user.name.slice(0, 2).toUpperCase()}
+            </span>
+          </div>
+        </header>
+        <main
+          ref={main}
+          tabIndex={-1}
+          className={"main " + (location.pathname === "/pos" ? "pos-main" : "")}
+        >
+          <Outlet />
+        </main>
+        <footer className="workspace-footer">
+          <span>Microstore by Blueshift</span>
+          <span>BOB · Hora de Bolivia (GMT−4)</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

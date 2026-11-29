@@ -1,0 +1,44 @@
+# Dependencies and package manager state
+node_modules/
+package-lock.json
+.pnpm-store/
+
+# Build and generated runtime artifacts
+dist/
+outputs/
+.wrangler/
+.sites-runtime/
+.vite/
+
+# Local environment secrets (never commit)
+.env
+.env.*
+!.env.example
+.dev.vars*
+
+# Local runtime databases, objects, and demo datasets
+/data/
+/demo-data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Logs, coverage, and test reports
+*.log
+playwright-report/
+test-results/
+coverage/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS, IDE, and agent temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.openai/

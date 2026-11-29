@@ -1,0 +1,267 @@
+import { useState } from "react";
+import { Download, Pencil, Plus } from "lucide-react";
+import { foldSearch, matchesVariant } from "../../../shared/product-search";
+import { command } from "../../core/api";
+import { money } from "../../core/format";
+import { can, useApp } from "../../core/context";
+import { useAction, useData } from "../../core/hooks";
+import {
+  Button,
+  DataTable,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHeading,
+  ProductArt,
+  SearchBox,
+} from "../../components";
+import { ProductCreateModal } from "./ProductCreateModal";
+import { ProductEditModal } from "./ProductEditModal";
+import { ProductImportModal } from "./ProductImportModal";
+
+export function ProductsPage() {
+  const { revision, refresh, user } = useApp(),
+    [showArchived, setShowArchived] = useState(false),
+    { data, error, loading } = useData<any[]>(
+      "/admin/products" + (showArchived ? "?archived=1" : ""),
+      revision,
+    ),
+    [search, setSearch] = useState(""),
+    [category, setCategory] = useState(""),
+    [modal, setModal] = useState<any>(null),
+    action = useAction();
+  const words = foldSearch(search.trim()).split(/\s+/);
+  const items =
+    data?.filter(
+      (p) => matchesVariant(words, p) && (!category || p.category === category),
+    ) ?? [];
+  const filtered = Boolean(search.trim() || category);
+  return (
+    <>
+      <PageHeading
+        title="Productos"
+        description="Tu catálogo, organizado y siempre al día."
+        actions={
+          can(user, "finance") && (
+            <>
+              <Button variant="secondary" onClick={() => setModal("import")}>
+                <Download size={16} />
+                Importar CSV
+              </Button>
+              <Button onClick={() => setModal("new")}>
+                <Plus size={17} />
+                Nuevo producto
+              </Button>
+            </>
+          )
+        }
+      />
+      <ErrorBox message={error || action.error} />
+      <div className="mini-stats">
+        {showArchived ? (
+          <>
+            <div>
+              <span>Variantes archivadas</span>
+              <strong>{data?.length ?? 0}</strong>
+            </div>
+            <div>
+              <span>Productos archivados</span>
+              <strong>
+                {new Set(data?.map((p) => p.product_id)).size}
+              </strong>
+            </div>
+            <div>
+              <span>Stock retenido</span>
+              <strong>{data?.reduce((s, p) => s + p.on_hand, 0) ?? 0}</strong>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <span>Variantes activas</span>
+              <strong>{data?.filter((p) => p.active).length ?? 0}</strong>
+            </div>
+            <div>
+              <span>Publicadas en la tienda</span>
+              <strong>
+                {data?.filter((p) => p.active && p.published).length ?? 0}
+              </strong>
+            </div>
+            <div>
+              <span>Con stock bajo</span>
+              <strong>
+                {data?.filter((p) => p.active && p.available <= p.minimum)
+                  .length ?? 0}
+              </strong>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="panel">
+        <div className="table-toolbar">
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Buscar producto, variante o SKU…"
+          />
+          <select
+            aria-label="Filtrar categoría"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">Todas las categorías</option>
+            {Array.from(
+              new Set(data?.map((p) => p.category).filter(Boolean)),
+            ).map((c: any) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          {can(user, "finance") && (
+            <Button
+              variant="secondary compact"
+              onClick={() => setShowArchived((current) => !current)}
+            >
+              {showArchived ? "Ver activos" : "Ver archivados"}
+            </Button>
+          )}
+          <span className="muted">
+            {items.length} {items.length === 1 ? "variante" : "variantes"}
+          </span>
+        </div>
+        {loading ? (
+          <Loading />
+        ) : items.length ? (
+          <DataTable
+            headers={[
+              "Producto",
+              "SKU",
+              "Categoría",
+              "Disponible",
+              "Precio de venta",
+              "Visibilidad",
+              "",
+            ]}
+          >
+            {items.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <div className="product-cell">
+                    <ProductArt product={p} small />
+                    <div>
+                      <strong>{p.name}</strong>
+                      <small>{p.attributes}</small>
+                    </div>
+                  </div>
+                </td>
+                <td className="mono">{p.sku}</td>
+                <td>{p.category ?? "Sin categoría"}</td>
+                <td>
+                  <span
+                    className={
+                      "stock-number " + (p.available <= p.minimum ? "low" : "")
+                    }
+                  >
+                    {p.available} <small>unid.</small>
+                  </span>
+                </td>
+                <td className="numeric">{money(p.price)}</td>
+                <td>
+                  <span
+                    className={
+                      "visibility " +
+                      (!p.archived && p.published && p.active ? "active" : "")
+                    }
+                  >
+                    {p.archived
+                      ? "Archivado"
+                      : p.active
+                        ? p.published
+                          ? "Publicado"
+                          : "Oculto"
+                        : "Desactivada"}
+                  </span>
+                </td>
+                <td>
+                  {can(user, "finance") &&
+                    (p.archived ? (
+                      <Button
+                        variant="secondary compact"
+                        busy={action.busy}
+                        onClick={() =>
+                          action.run(() =>
+                            command(
+                              "/admin/products/" + p.product_id + "/unarchive",
+                            ),
+                          )
+                        }
+                      >
+                        Restaurar
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost compact"
+                        onClick={() => setModal({ editProductId: p.product_id })}
+                      >
+                        <Pencil size={15} />
+                        Editar
+                      </Button>
+                    ))}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        ) : showArchived ? (
+          <Empty
+            title={
+              filtered
+                ? "Sin archivados que coincidan"
+                : "No hay productos archivados"
+            }
+            description={
+              filtered
+                ? "Prueba otro término o quita el filtro de categoría."
+                : "Cuando archives un producto aparecerá aquí y podrás restaurarlo cuando quieras."
+            }
+          />
+        ) : (
+          <Empty
+            title={filtered ? "Sin coincidencias" : "Tu catálogo empieza aquí"}
+            description={
+              filtered
+                ? "Prueba otro nombre, SKU o categoría."
+                : "Crea tu primer producto, añade variantes y registra sus existencias."
+            }
+            action={
+              !filtered &&
+              can(user, "finance") && (
+                <Button onClick={() => setModal("new")}>
+                  <Plus size={16} />
+                  Crear producto
+                </Button>
+              )
+            }
+          />
+        )}
+      </div>
+      {modal === "new" && (
+        <ProductCreateModal
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            refresh();
+          }}
+        />
+      )}
+      {modal === "import" && (
+        <ProductImportModal onClose={() => setModal(null)} />
+      )}
+      {modal?.editProductId && (
+        <ProductEditModal
+          productId={modal.editProductId}
+          all={data ?? []}
+          onClose={() => setModal(null)}
+        />
+      )}
+    </>
+  );
+}

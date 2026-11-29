@@ -1,0 +1,187 @@
+/* Shared editorial theme. Semantic status colors remain distinct from branding. */
+:root {
+  --green: #171717;
+  --green-dark: #343434;
+  --brand-accent: #171717;
+  --line: #e3e3e3;
+  --muted: #626262;
+  --radius: 3px;
+  color: #202020;
+  background: #f5f5f5;
+}
+:focus-visible {
+  outline-color: var(--brand-accent);
+}
+input,
+select,
+textarea,
+.button,
+.panel,
+.stat,
+.modal,
+.search,
+.store-switch,
+.pos-cart,
+.pos-product,
+.category-filters button,
+.payment-methods button,
+.welcome-strip,
+.notice,
+.last-order,
+.tracking-card,
+.recovery-panel {
+  border-radius: 3px;
+}
+input,
+select,
+textarea {
+  color: #202020;
+  border-color: #d4d4d4;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline-color: var(--brand-accent);
+  border-color: #171717;
+}
+.button.secondary {
+  color: #262626;
+  border-color: #d4d4d4;
+}
+.button.secondary:hover {
+  background: #f1f1f1;
+}
+.sidebar,
+.topbar {
+  border-color: #e3e3e3;
+}
+.sidebar nav a {
+  border-radius: 2px;
+  color: #535353;
+}
+.sidebar nav a.active {
+  background: #171717;
+  color: #fff;
+}
+.sidebar nav a:not(.active):hover {
+  background: #f1f1f1;
+  color: #111;
+}
+.brand-symbol,
+.store-avatar {
+  background: #171717;
+  color: #fff;
+  border-radius: 2px;
+}
+.brand-dot {
+  color: var(--brand-accent);
+}
+.store-switch,
+.user-avatar {
+  background: #f0f0f0;
+  color: #242424;
+}
+.page-heading h1 {
+  color: #171717;
+  letter-spacing: -0.04em;
+}
+.nav-caption,
+.eyebrow {
+  letter-spacing: 0.13em;
+  color: #555;
+}
+.panel,
+.stat,
+.pos-cart {
+  border-color: #dedede;
+  box-shadow: none;
+}
+.report-bars > div > div {
+  background: #ededed;
+}
+.report-bars i {
+  background: #555;
+}
+.stat > strong,
+.stat-label,
+.panel-heading h2,
+.wordmark {
+  color: #202020;
+}
+.welcome-strip {
+  background: #ededed;
+  border-color: #ddd;
+  color: #242424;
+}
+.welcome-strip strong,
+.welcome-strip p {
+  color: #343434;
+}
+th {
+  background: #f7f7f7;
+  color: #555;
+}
+td {
+  color: #3c3c3c;
+}
+.product-art:not(img) {
+  background: #ededed !important;
+  color: #555;
+}
+.category-filters button,
+.payment-methods button {
+  color: #454545;
+  border-color: #d4d4d4;
+}
+.category-filters button.active,
+.payment-methods button.active {
+  color: #fff;
+  background: #171717;
+  border-color: #171717;
+}
+.pos-cart-header,
+.cart-checkout {
+  background: #fafafa;
+}
+.cart-total,
+.cart-total strong,
+.product-detail-price strong {
+  color: #171717;
+}
+.change-row {
+  background: #f0f0f0;
+  color: #222;
+  border-radius: 2px;
+}
+.tracking-page {
+  background: #f3f3f3;
+}
+.tracking-card > p,
+.product-detail > p,
+.product-detail-price span,
+.legal {
+  color: #555;
+}
+.legal h1 {
+  color: #171717;
+}
+.product-detail > .product-art {
+  border-radius: 2px;
+}
+.login-story {
+  background: #171717;
+  color: #fff;
+}
+.login-story h1,
+.login-story p,
+.login-story .wordmark,
+.login-story small {
+  color: #fff;
+}
+.login-story .sample-card {
+  background: #292929;
+  color: #fff;
+  border-color: #454545;
+  border-radius: 3px;
+}
+
