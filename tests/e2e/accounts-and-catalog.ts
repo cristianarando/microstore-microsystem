@@ -384,6 +384,7 @@ export function registerAccountsAndCatalog() {
         page.getByRole("img", { name: alt, exact: true }),
       ).toBeVisible();
     }
+    await expect(page.locator(".store-avatar img")).toBeVisible();
     await page
       .getByRole("checkbox", { name: "QR bancario manual", exact: true })
       .uncheck();
