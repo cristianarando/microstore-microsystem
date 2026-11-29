@@ -612,9 +612,207 @@ hr {
   margin: 0 0 22px;
 }
 .row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+td:has(> .row-actions) {
+  text-align: right;
+  white-space: nowrap;
+}
+.icon-action {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 4px);
+  background: transparent;
+  color: #525252;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.icon-action:hover:not(:disabled) {
+  background: #efefef;
+  border-color: #dcdcdc;
+  color: #171717;
+}
+.icon-action.danger {
+  color: #9e3f31;
+}
+.icon-action.danger:hover:not(:disabled) {
+  background: #fff1ee;
+  border-color: #efc9c1;
+  color: #872b1d;
+}
+.icon-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.status-pill.active {
+  background: #e8f5ee;
+  color: #164e30;
+}
+.status-pill.inactive {
+  background: #ededed;
+  color: #4d4d4d;
+}
+.choice-field {
+  border: 0;
+  padding: 0;
+  margin: 0 0 15px;
+  min-width: 0;
+}
+.choice-field > legend {
+  font-size: 12px;
+  font-weight: 550;
+  color: #5c5c5c;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+}
+.choice-field.cols-1 .choice-grid {
+  grid-template-columns: 1fr;
+}
+.choice-field.cols-2 .choice-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice-field.cols-3 .choice-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice-field.compact .choice-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 7px;
+}
+.choice-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid #d4d4d4;
+  border-radius: var(--radius, 4px);
+  background: #fff;
+  cursor: pointer;
+  user-select: none;
+  min-height: 42px;
+  transition: border-color 120ms, background-color 120ms;
+}
+.choice-field.compact .choice-card {
+  min-height: 36px;
+  padding: 6px 11px;
+}
+.choice-card:hover {
+  border-color: #a6a6a6;
+}
+.choice-card > input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.choice-radio {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid #949494;
+  background: #fff;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.choice-card:has(> input:checked) {
+  border-color: #171717;
+  background: #f7f7f7;
+  box-shadow: inset 0 0 0 1px #171717;
+}
+.choice-card:has(> input:checked) .choice-radio {
+  border-color: #171717;
+}
+.choice-card:has(> input:checked) .choice-radio::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #171717;
+}
+.choice-card:has(> input:focus-visible) {
+  outline: 2px solid #171717;
+  outline-offset: 2px;
+}
+.choice-field:disabled .choice-card,
+.choice-card > input:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+.choice-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+.choice-icon {
+  color: #383838;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.choice-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.choice-copy strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f1f1f;
+  line-height: 1.25;
+}
+.choice-copy small {
+  font-size: 10px;
+  color: #595959;
+  line-height: 1.3;
+}
+.choice-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  color: #595959;
+}
+@media (max-width: 520px) {
+  .choice-field.cols-2 .choice-grid,
+  .choice-field.cols-3 .choice-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .inline-form {
   padding: 10px 22px 22px;
