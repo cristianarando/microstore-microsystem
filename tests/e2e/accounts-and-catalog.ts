@@ -16,7 +16,9 @@ export function registerAccountsAndCatalog() {
     await employee.getByLabel("Nombre", { exact: true }).fill("Browser Seller");
     await employee.getByLabel("Correo", { exact: true }).fill(sellerEmail);
     await employee.getByLabel("Contraseña inicial").fill(journey.sellerPassword);
-    await employee.getByLabel("Rol", { exact: true }).selectOption("SELLER");
+    await employee
+      .getByRole("radio", { name: "Vendedor / cajero", exact: true })
+      .check();
     await employee.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(employee).not.toBeVisible();
     await expect(
@@ -287,7 +289,9 @@ export function registerAccountsAndCatalog() {
       .getByLabel("Descripción", { exact: true })
       .fill("Browser pending expense");
     await expense.getByLabel("Importe", { exact: true }).fill("7.5");
-    await expense.getByLabel("Medio de pago").selectOption("BANK_TRANSFER");
+    await expense
+      .getByRole("radio", { name: "Transferencia", exact: true })
+      .check();
     await expense
       .getByRole("checkbox", { name: "Ya se pagó este gasto" })
       .uncheck();

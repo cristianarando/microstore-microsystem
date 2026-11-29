@@ -47,7 +47,9 @@ export function registerOrdersAndOperations() {
       const bag = shop.getByRole("main", { name: "Mi bolsa de compras" });
       await bag.getByLabel("Tu nombre", { exact: true }).fill("Browser shopper");
       await bag.getByLabel("Celular boliviano").fill("70000000");
-      await bag.getByLabel("¿Cómo prefieres recibirlo?").selectOption("DELIVERY");
+      await bag
+        .getByRole("radio", { name: "Delivery local", exact: true })
+        .check();
       await bag
         .getByLabel("Zona de entrega")
         .selectOption({ label: "Browser delivery zone · Bs 12,00" });
@@ -124,7 +126,7 @@ export function registerOrdersAndOperations() {
       .getByRole("button", { name: "Registrar cobro", exact: true })
       .click();
     const pay = dialog(page, "Registrar cobro manual");
-    await pay.getByLabel("Método", { exact: true }).selectOption("BANK_QR");
+    await pay.getByRole("radio", { name: "QR bancario", exact: true }).check();
     await pay
       .getByLabel("Referencia bancaria (opcional)")
       .fill("BROWSER-PAYMENT-001");
@@ -169,8 +171,8 @@ export function registerOrdersAndOperations() {
       .click();
     const refund = dialog(page, "Registrar dinero devuelto");
     await refund
-      .getByLabel("Método", { exact: true })
-      .selectOption("BANK_TRANSFER");
+      .getByRole("radio", { name: "Transferencia", exact: true })
+      .check();
     await refund
       .getByLabel("Referencia del reembolso (opcional)")
       .fill("BROWSER-REFUND-001");
@@ -216,7 +218,9 @@ export function registerOrdersAndOperations() {
       .getByRole("button", { name: "Movimiento manual", exact: true })
       .click();
     const movement = dialog(page, "Movimiento manual");
-    await movement.getByLabel("Tipo", { exact: true }).selectOption("IN");
+    await movement
+      .getByRole("radio", { name: "Ingreso de efectivo", exact: true })
+      .check();
     await movement.getByLabel("Importe", { exact: true }).fill("10");
     await movement.getByLabel("Motivo obligatorio").fill("Browser manual income");
     await movement

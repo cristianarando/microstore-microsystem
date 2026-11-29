@@ -65,9 +65,9 @@ export function registerResilience() {
       ).toBeEnabled();
       await shop.goto("/carrito");
       await expect(bag).toContainText("Browser product");
-      await expect(bag.getByLabel("¿Cómo prefieres recibirlo?")).toHaveValue(
-        "PICKUP",
-      );
+      await expect(
+        bag.getByRole("radio", { name: "Retiro en tienda", exact: true }),
+      ).toBeChecked();
       await expect(bag.locator(".cart-total")).toContainText("19,99");
       await bag
         .getByLabel("Tu nombre", { exact: true })
@@ -109,8 +109,8 @@ export function registerResilience() {
         .click();
       const payment = dialog(page, "Registrar cobro manual");
       await payment
-        .getByLabel("Método", { exact: true })
-        .selectOption("BANK_TRANSFER");
+        .getByRole("radio", { name: "Transferencia", exact: true })
+        .check();
       await payment
         .getByRole("checkbox", { name: /Confirmo que recibí/ })
         .check();
@@ -140,8 +140,8 @@ export function registerResilience() {
         .click();
       const refund = dialog(page, "Registrar dinero devuelto");
       await refund
-        .getByLabel("Método", { exact: true })
-        .selectOption("BANK_TRANSFER");
+        .getByRole("radio", { name: "Transferencia", exact: true })
+        .check();
       await refund
         .getByRole("checkbox", { name: /Confirmo que devolví/ })
         .check();
