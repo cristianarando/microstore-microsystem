@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import app from "../server/index";
 import type { Bindings } from "../server/core/contracts";
+import { closeStoreEvents } from "../server/core/events";
 import { SqliteDatabase } from "./database";
 import { ClientAssets } from "./assets";
 import { FileObjects } from "./objects";
@@ -78,6 +79,7 @@ export async function openStore(options: {
     async close() {
       if (closed) return;
       closed = true;
+      closeStoreEvents(db);
       while (pending.size) await Promise.allSettled(pending);
       db.close();
     },

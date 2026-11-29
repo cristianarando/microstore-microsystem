@@ -17,7 +17,11 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains",
     );
-    if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
+    if (
+      c.req.path.startsWith("/api/") &&
+      !c.res.headers.get("Content-Type")?.startsWith("text/event-stream")
+    )
+      c.header("Cache-Control", "no-store");
   });
 
   app.use("/api/*", async (c, next) => {

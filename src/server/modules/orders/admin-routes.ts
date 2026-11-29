@@ -5,6 +5,7 @@ import {
   returnsFromDelivery,
 } from "../../../shared/order-lifecycle";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
+import { publishStoreEvent } from "../../core/events";
 import {
   atomic,
   cashMovement,
@@ -277,42 +278,46 @@ adminOrderRoutes.post("/admin/orders/:id/transition", async (c) => {
     ),
     history(db, id, order.status, body.status, user.id, body.reason),
   );
-  return c.json(
-    await atomic(
+  const result = await atomic(
+    db,
+    scope,
+    operation,
+    body,
+    { ok: true, status: body.status },
+    statements,
+    user,
+    c.get("requestId"),
+    id,
+  ).catch(async (error) => {
+    if (
+      body.status !== "CONFIRMED" ||
+      !(error instanceof Problem) ||
+      error.code !== "TRANSACTION_CONFLICT"
+    )
+      throw error;
+    const latest = await one(
       db,
-      scope,
-      operation,
-      body,
-      { ok: true, status: body.status },
-      statements,
-      user,
-      c.get("requestId"),
+      "SELECT status,version FROM orders WHERE id=?",
       id,
-    ).catch(async (error) => {
-      if (
-        body.status !== "CONFIRMED" ||
-        !(error instanceof Problem) ||
-        error.code !== "TRANSACTION_CONFLICT"
-      )
-        throw error;
-      const latest = await one(
-        db,
-        "SELECT status,version FROM orders WHERE id=?",
-        id,
+    );
+    if (
+      !latest ||
+      latest.status !== order.status ||
+      latest.version !== body.version
+    )
+      throw new Problem(
+        409,
+        "ORDER_CHANGED",
+        "El pedido cambió. Actualiza el detalle para ver su estado actual.",
       );
-      if (
-        !latest ||
-        latest.status !== order.status ||
-        latest.version !== body.version
-      )
-        throw new Problem(
-          409,
-          "ORDER_CHANGED",
-          "El pedido cambió. Actualiza el detalle para ver su estado actual.",
-        );
-      return explainStockConflict(error, db, items, "reserve");
-    }),
-  );
+    return explainStockConflict(error, db, items, "reserve");
+  });
+  publishStoreEvent(db, {
+    type: "order.updated",
+    orderId: id,
+    status: body.status,
+  });
+  return c.json(result);
 });
 
 adminOrderRoutes.post("/admin/orders/:id/payments", async (c) => {
@@ -385,17 +390,21 @@ adminOrderRoutes.post("/admin/orders/:id/payments", async (c) => {
       ),
     );
   }
-  return c.json(
-    await atomic(
-      db,
-      scope,
-      operation,
-      body,
-      { ok: true },
-      statements,
-      user,
-      c.get("requestId"),
-      id,
-    ),
+  const result = await atomic(
+    db,
+    scope,
+    operation,
+    body,
+    { ok: true },
+    statements,
+    user,
+    c.get("requestId"),
+    id,
   );
+  publishStoreEvent(db, {
+    type: "order.updated",
+    orderId: id,
+    status: order.status,
+  });
+  return c.json(result);
 });
