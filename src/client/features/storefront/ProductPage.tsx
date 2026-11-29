@@ -97,7 +97,6 @@ export function ProductPage({
               onSelect={selectVariant}
             />
             <PurchaseControls
-              key={variant.id}
               variant={variant}
               cart={cart}
               onAdd={onAdd}

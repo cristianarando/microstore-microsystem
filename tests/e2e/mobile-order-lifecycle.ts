@@ -13,10 +13,12 @@ const selectedSku = "VIAJE-50";
 async function orderFromPhone(shop: Page, quantity: number) {
   await shop.goto("/catalogo?q=Bruma");
   await shop.locator(".market-card").filter({ hasText: product }).tap();
-  await shop.getByRole("button", { name: "50 ml", exact: true }).tap();
-  await shop
-    .getByRole("spinbutton", { name: "Cantidad a añadir" })
-    .fill(String(quantity));
+  const variantButton = shop.getByRole("button", { name: "50 ml", exact: true });
+  await variantButton.tap();
+  await expect(variantButton).toHaveAttribute("aria-pressed", "true");
+  const qtyInput = shop.getByRole("spinbutton", { name: "Cantidad a añadir" });
+  await qtyInput.fill(String(quantity));
+  await expect(qtyInput).toHaveValue(String(quantity));
   await shop.getByRole("button", { name: "Añadir a mi bolsa" }).tap();
   await shop.getByRole("link", { name: "Ver mi bolsa" }).tap();
   const bag = shop.getByRole("main", { name: "Mi bolsa de compras" });
