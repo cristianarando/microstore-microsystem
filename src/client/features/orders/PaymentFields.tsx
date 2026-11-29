@@ -1,6 +1,7 @@
+import { Banknote, Landmark, QrCode } from "lucide-react";
 import { useApp } from "../../core/context";
 import { date, labels, money } from "../../core/format";
-import { Field } from "../../components";
+import { ChoiceCards, Field, type ChoiceOption } from "../../components";
 
 export function PaymentFields({
   total,
@@ -12,22 +13,41 @@ export function PaymentFields({
   originalMethod?: string;
 }) {
   const { store } = useApp();
+  const methodOptions: ChoiceOption[] = [];
+  if (refund || store?.payment_cash !== 0)
+    methodOptions.push({
+      value: "CASH",
+      label: "Efectivo",
+      icon: <Banknote size={17} />,
+    });
+  if (refund || store?.payment_transfer !== 0)
+    methodOptions.push({
+      value: "BANK_TRANSFER",
+      label: "Transferencia",
+      icon: <Landmark size={17} />,
+    });
+  if (refund || store?.payment_qr !== 0)
+    methodOptions.push({
+      value: "BANK_QR",
+      label: "QR bancario",
+      icon: <QrCode size={17} />,
+    });
+  const initialMethod =
+    refund &&
+    originalMethod &&
+    methodOptions.some((o) => o.value === originalMethod)
+      ? originalMethod
+      : methodOptions[0]?.value;
+
   return (
     <>
       <p className="payment-amount">{money(total)}</p>
-      <Field label="Método">
-        <select name="method" defaultValue={refund ? originalMethod : undefined}>
-          {(refund || store?.payment_cash !== 0) && (
-            <option value="CASH">Efectivo</option>
-          )}
-          {(refund || store?.payment_transfer !== 0) && (
-            <option value="BANK_TRANSFER">Transferencia</option>
-          )}
-          {(refund || store?.payment_qr !== 0) && (
-            <option value="BANK_QR">QR bancario</option>
-          )}
-        </select>
-      </Field>
+      <ChoiceCards
+        label="Método"
+        name="method"
+        defaultValue={initialMethod}
+        options={methodOptions}
+      />
       <Field
         label={
           refund

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Banknote, Landmark, Plus, QrCode } from "lucide-react";
 import { useApp } from "../../core/context";
 import { command } from "../../core/api";
 import { labels, money, toCents, today } from "../../core/format";
 import { fstr, useAction, useDebouncedValue, usePagedData } from "../../core/hooks";
 import {
   Button,
+  ChoiceCards,
   DataTable,
   Empty,
   ErrorBox,
@@ -138,15 +139,18 @@ export function ExpensesPage() {
             <Field label="Descripción">
               <input name="description" required />
             </Field>
+            <ChoiceCards
+              label="Categoría"
+              name="category"
+              defaultValue="Servicios"
+              compact
+              options={["Servicios", "Alquiler", "Personal", "Transporte", "Otros"].map(
+                (category) => ({ value: category, label: category }),
+              )}
+            />
             <div className="form-grid">
-              <Field label="Categoría">
-                <select name="category">
-                  <option>Servicios</option>
-                  <option>Alquiler</option>
-                  <option>Personal</option>
-                  <option>Transporte</option>
-                  <option>Otros</option>
-                </select>
+              <Field label="Importe">
+                <MoneyInput name="amount" />
               </Field>
               <Field label="Fecha">
                 <input
@@ -157,16 +161,24 @@ export function ExpensesPage() {
                 />
               </Field>
             </div>
-            <Field label="Importe">
-              <MoneyInput name="amount" />
-            </Field>
-            <Field label="Medio de pago">
-              <select name="method">
-                <option value="CASH">Efectivo</option>
-                <option value="BANK_TRANSFER">Transferencia</option>
-                <option value="BANK_QR">QR bancario</option>
-              </select>
-            </Field>
+            <ChoiceCards
+              label="Medio de pago"
+              name="method"
+              defaultValue="CASH"
+              options={[
+                { value: "CASH", label: "Efectivo", icon: <Banknote size={17} /> },
+                {
+                  value: "BANK_TRANSFER",
+                  label: "Transferencia",
+                  icon: <Landmark size={17} />,
+                },
+                {
+                  value: "BANK_QR",
+                  label: "QR bancario",
+                  icon: <QrCode size={17} />,
+                },
+              ]}
+            />
             <label className="checkbox">
               <input type="checkbox" name="paid" defaultChecked />
               Ya se pagó este gasto

@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Store, Truck } from "lucide-react";
 import { normalizeCustomerPhone } from "../../../shared/phone";
 import { useApp } from "../../core/context";
 import { ApiError, api } from "../../core/api";
 import { money } from "../../core/format";
 import { useData } from "../../core/hooks";
-import { Button, ErrorBox, Field, Form } from "../../components";
+import {
+  Button,
+  ChoiceCards,
+  ErrorBox,
+  Field,
+  Form,
+  type ChoiceOption,
+} from "../../components";
 import { reconcileSale } from "../pos/sale-review";
 import { basket, type CartItem } from "./CartLines";
 import type { Offer } from "./shop-types";
@@ -90,6 +98,23 @@ export function CheckoutForm({
       clearTimeout(timer);
     };
   }, [signature, quoteRevision]);
+  const fulfillmentOptions: ChoiceOption[] = [];
+  if (store?.pickup_enabled !== 0) {
+    fulfillmentOptions.push({
+      value: "PICKUP",
+      label: "Retiro en tienda",
+      description: "Sin costo adicional",
+      icon: <Store size={17} />,
+    });
+  }
+  if (store?.delivery_enabled !== 0 && zones?.length) {
+    fulfillmentOptions.push({
+      value: "DELIVERY",
+      label: "Delivery local",
+      description: "Tarifa según zona",
+      icon: <Truck size={17} />,
+    });
+  }
   const total =
     quote?.total ??
     cart.reduce((sum, i) => sum + i.expected_price * i.quantity, 0);
@@ -175,16 +200,14 @@ export function CheckoutForm({
           />
         </Field>
       </div>
-      <Field label="¿Cómo prefieres recibirlo?">
-        <select value={type} onChange={(e) => setType(e.target.value)}>
-          {store?.pickup_enabled !== 0 && (
-            <option value="PICKUP">Retiro en tienda · Sin costo</option>
-          )}
-          {store?.delivery_enabled !== 0 && !!zones?.length && (
-            <option value="DELIVERY">Delivery local</option>
-          )}
-        </select>
-      </Field>
+      <ChoiceCards
+        label="¿Cómo prefieres recibirlo?"
+        name="fulfillment_mode"
+        value={type}
+        onChange={setType}
+        columns={fulfillmentOptions.length > 1 ? 2 : 1}
+        options={fulfillmentOptions}
+      />
       {type === "DELIVERY" && (
         <>
           <Field label="Zona de entrega">
