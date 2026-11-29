@@ -10,7 +10,12 @@ import {
 } from "./catalog";
 import { mediaRoutes } from "./media";
 import { inventoryStockRoutes, purchaseRoutes } from "./inventory";
-import { adminOrderRoutes, publicOrderRoutes, returnRoutes } from "./orders";
+import {
+  adminOrderRoutes,
+  orderEventRoutes,
+  publicOrderRoutes,
+  returnRoutes,
+} from "./orders";
 import { posRoutes } from "./pos";
 import { cashSessionRoutes, expenseRoutes } from "./cash";
 import { customerRoutes } from "./customers";
@@ -58,6 +63,7 @@ export function registerModules(app: Hono<AppEnv>) {
   app.route("/api/v1/admin", deliveryZoneRoutes);
 
   // Mixed / top-level authenticated operational routes
+  app.route("/api/v1", orderEventRoutes);
   app.route("/api/v1", adminOrderRoutes);
   app.route("/api/v1", posRoutes);
   app.route("/api/v1", returnRoutes);

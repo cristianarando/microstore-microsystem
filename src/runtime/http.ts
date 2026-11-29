@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { closeStoreEvents } from "../server/core/events";
 import type { Store } from "./store";
 
 export async function serveRequest(
@@ -40,29 +41,45 @@ export async function serveRequest(
       value.forEach((item) => headers.append(key, item));
     else if (value !== undefined) headers.set(key, value);
   }
+  const abortController = new AbortController();
+  const onClose = () => abortController.abort();
+  res.once("close", onClose);
   const init: RequestInit & { duplex?: "half" } = {
     method: req.method,
     headers,
+    signal: abortController.signal,
   };
   if (req.method !== "GET" && req.method !== "HEAD") {
     init.body = Readable.toWeb(req) as ReadableStream<Uint8Array>;
     init.duplex = "half";
   }
-  const result = await store.fetch(new Request(target, init), clientIp);
-  res.statusCode = result.status;
-  result.headers.forEach((value, key) => {
-    if (key !== "set-cookie") res.setHeader(key, value);
-  });
-  const cookies = result.headers.getSetCookie();
-  if (cookies.length) res.setHeader("Set-Cookie", cookies);
-  if (result.body && req.method !== "HEAD")
-    await pipeline(
-      Readable.fromWeb(result.body as import("node:stream/web").ReadableStream),
-      res,
-    );
-  else {
-    await result.body?.cancel();
-    res.end();
+  try {
+    const result = await store.fetch(new Request(target, init), clientIp);
+    res.statusCode = result.status;
+    result.headers.forEach((value, key) => {
+      if (key !== "set-cookie") res.setHeader(key, value);
+    });
+    const cookies = result.headers.getSetCookie();
+    if (cookies.length) res.setHeader("Set-Cookie", cookies);
+    const streaming = result.headers
+      .get("content-type")
+      ?.startsWith("text/event-stream");
+    if (streaming) res.flushHeaders();
+    if (result.body && req.method !== "HEAD") {
+      try {
+        await pipeline(
+          Readable.fromWeb(result.body as import("node:stream/web").ReadableStream),
+          res,
+        );
+      } catch (error) {
+        if (!abortController.signal.aborted && !res.destroyed) throw error;
+      }
+    } else {
+      await result.body?.cancel();
+      res.end();
+    }
+  } finally {
+    res.off("close", onClose);
   }
 }
 export async function listenStore(
@@ -130,6 +147,7 @@ export async function listenStore(
         ":" +
         (server.address() as AddressInfo).port,
     async close() {
+      closeStoreEvents(store.env.DB);
       await new Promise<void>((ok, fail) =>
         server.close((error) => (error ? fail(error) : ok())),
       );

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { online, Problem, type AppEnv } from "../../core/contracts";
+import { publishStoreEvent } from "../../core/events";
 import {
   atomic,
   guard,
@@ -182,6 +183,19 @@ publicOrderRoutes.post("/orders", async (c) => {
     c.get("requestId"),
     id,
   ).catch((error) => explainStockConflict(error, db, body.items, "request"));
+  if (persisted.id === id) {
+    publishStoreEvent(db, {
+      type: "order.created",
+      order: {
+        id: persisted.id,
+        code: persisted.code,
+        customer_name: body.customer.name,
+        total: persisted.total,
+        delivery_type: persisted.delivery_type,
+        created_at: time,
+      },
+    });
+  }
   return c.json(await publicOrderResponse(c, persisted), 201);
 });
 

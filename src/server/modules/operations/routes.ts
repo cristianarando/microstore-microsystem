@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
 import { unseal } from "../../core/crypto";
 import { guard, hash, now, one, rows, sql, uid } from "../../core/db";
+import { closeStoreEvents } from "../../core/events";
 import { beginBackup, createBackup, readSnapshot } from "./backup";
 import {
   backupTables,
@@ -201,6 +202,7 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
       "Solo se puede restaurar en una base nueva y aislada.",
     );
   }
+  closeStoreEvents(c.env.DB);
   return c.json({
     job_id: job,
     rows: backupTables.reduce(
