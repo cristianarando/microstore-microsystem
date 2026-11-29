@@ -112,6 +112,7 @@ export function registerStorefrontLayout() {
     await page
       .getByRole("button", { name: "Disponibles", exact: true })
       .click();
+    await expect(page).toHaveURL(/stock=available/);
     const sidebar = page.getByRole("complementary", {
       name: "Filtrar catálogo",
     });

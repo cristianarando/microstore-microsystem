@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -84,6 +84,23 @@ function FiltersForm({
   const navigate = useNavigate();
   const [draft, setDraft] = useState(filters),
     [error, setError] = useState("");
+  const prevFilters = useRef(filters);
+  useEffect(() => {
+    const prev = prevFilters.current;
+    prevFilters.current = filters;
+    setDraft((current) => {
+      const next = { ...current, page: filters.page };
+      if (filters.category !== prev.category) next.category = filters.category;
+      if (filters.q !== prev.q) next.q = filters.q;
+      if (filters.sort !== prev.sort) next.sort = filters.sort;
+      if (filters.stock !== prev.stock) next.stock = filters.stock;
+      if (filters.min !== prev.min) next.min = filters.min;
+      if (filters.max !== prev.max) next.max = filters.max;
+      if (JSON.stringify(filters.options) !== JSON.stringify(prev.options))
+        next.options = filters.options;
+      return next;
+    });
+  }, [filters]);
   const previewParams = catalogParams(draft);
   if (draft.category) previewParams.set("category", draft.category);
   previewParams.set("count_only", "1");
@@ -303,7 +320,7 @@ export function CatalogPage({
             }
           >
             <FiltersForm
-              key={location.pathname + location.search}
+              key="mobile"
               filters={filters}
               categories={categories}
               mobile
@@ -331,7 +348,7 @@ export function CatalogPage({
         <aside className="market-sidebar" aria-label="Filtrar catálogo">
           {!edit && (
             <FiltersForm
-              key={location.pathname + location.search}
+              key="desktop"
               filters={filters}
               categories={categories}
               mobile={false}
