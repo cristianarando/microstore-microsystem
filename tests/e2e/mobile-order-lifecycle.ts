@@ -25,7 +25,9 @@ async function orderFromPhone(shop: Page, quantity: number) {
   await expect(bag.locator(".cart-line")).toContainText("50 ml");
   await bag.getByLabel("Tu nombre", { exact: true }).fill("Cliente de prueba");
   await bag.getByLabel("Celular boliviano").fill("71122334");
-  await bag.getByLabel("¿Cómo prefieres recibirlo?").selectOption("DELIVERY");
+  await bag
+    .getByRole("radio", { name: "Delivery local", exact: true })
+    .check();
   await bag
     .getByLabel("Zona de entrega")
     .selectOption({ label: "Browser delivery zone · Bs 12,00" });
@@ -73,7 +75,9 @@ async function registerMoney(panel: Page, code: string, refund = false) {
     panel,
     refund ? "Registrar dinero devuelto" : "Registrar cobro manual",
   );
-  await expect(form.getByLabel("Método", { exact: true })).toHaveValue("CASH");
+  await expect(
+    form.getByRole("radio", { name: "Efectivo", exact: true }),
+  ).toBeChecked();
   await form.getByRole("checkbox").check();
   await form
     .getByRole("button", {

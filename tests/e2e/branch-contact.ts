@@ -13,7 +13,9 @@ export function registerBranchContact() {
     const address = await form.getByLabel("Dirección del local").inputValue();
     const maps = "https://maps.app.goo.gl/BranchFixture";
     const embed = "https://www.google.com/maps/embed?pb=!1m1!1d100";
-    await expect(form.getByLabel("Color de marca")).toHaveValue("#171717");
+    await expect(
+      form.getByRole("radio", { name: "Negro", exact: true }),
+    ).toBeChecked();
     await form.getByLabel("Enlace de Google Maps").fill(maps);
     await form
       .getByLabel("Mapa insertado")
