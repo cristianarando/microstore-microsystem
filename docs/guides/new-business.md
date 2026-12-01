@@ -4,7 +4,7 @@ The hosting operator completes [Installation](installation.md) first. Work throu
 
 ## Define what the business sells and where
 
-1. In “Configuración”, enter the public name, contact details, opening hours, privacy text and terms. Add the logo and merchant QR if used. Open the public site and check the customer-facing text and images.
+1. In “Configuración”, enter the public name and the required “WhatsApp del comercio” number, even if another branch has its own contact. Add the opening hours, privacy text and terms. Save the form and look for its confirmation before changing the sales profile. Add the logo and merchant QR if used. Open the public site and check the customer-facing text and images.
 2. Review the default “Principal” branch. Give it the correct name, address, hours, WhatsApp number and fulfillment options. Create any additional branches. For WhatsApp, an example Bolivian mobile format is `59170000001`. Send a test message from a customer's device to confirm who receives it.
 3. Set pickup, delivery zones and fees for each participating branch. Check a pickup quote and a delivery quote against the address and fee the owner expects. Record who will answer requests at each location.
 4. Choose a starting sales profile in “Operación y disponibilidad”, review the individual switches, and save.
