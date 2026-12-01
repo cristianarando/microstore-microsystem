@@ -22,7 +22,7 @@ export function BranchStockPanel({ products }: { products: any[] }) {
   } | null>(null);
   const variants = products.filter((p) => p.counted);
   return (
-    <details className="panel">
+    <details className="panel branch-stock-panel">
       <summary>Conteos físicos y traslados</summary>
       <h3>Iniciar conteo físico</h3>
       <Form

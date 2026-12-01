@@ -163,12 +163,19 @@ export function registerMultiBranch() {
     await expect(panel).toContainText("Diferencia a aplicar: -1 unidades");
     await panel.getByRole("button", { name: "Aplicar diferencia" }).click();
     await expect(panel).toContainText("Conteo aplicado · diferencia -1");
-    await expect(
-      page
-        .getByRole("row")
-        .filter({ hasText: "SUR-PAGO" })
-        .locator('[data-label="Físico"]'),
-    ).toHaveText("4");
+    const balance = page.getByRole("row").filter({ hasText: "SUR-PAGO" });
+    const physical = balance.locator('[data-label="Físico"]');
+    const available = balance.locator('[data-label="Disponible"]');
+    const soldOut = balance.getByRole("checkbox", {
+      name: "Agotado hasta que lo habilites",
+    });
+    await expect(physical).toHaveText("4");
+    await soldOut.click();
+    await expect(soldOut).toBeChecked();
+    await expect(physical).toHaveText("4");
+    await expect(available).toHaveText("0");
+    await soldOut.click();
+    await expect(available).toHaveText("4");
   });
   test("owner sees the effect before hiding the catalog and can reopen it for browsing only", async ({
     page,

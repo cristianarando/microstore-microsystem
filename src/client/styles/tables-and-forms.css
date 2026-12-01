@@ -398,6 +398,24 @@ tbody tr:hover {
   margin: 3px 0 0;
   flex-shrink: 0;
 }
+.branch-stock-actions {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.branch-stock-actions .checkbox {
+  margin: 0;
+}
+.branch-stock-panel {
+  padding: 12px 18px;
+}
+.branch-stock-panel > summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.branch-stock-panel[open] > summary {
+  margin-bottom: 14px;
+}
 .money-input {
   display: flex;
   align-items: center;

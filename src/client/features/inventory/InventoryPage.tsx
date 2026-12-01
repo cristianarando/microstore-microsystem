@@ -1,4 +1,4 @@
-import { useAction } from "../../core/hooks";
+import { BranchAvailability } from "./BranchAvailability";
 import { BranchStockPanel } from "./BranchStockPanel";
 import { useState } from "react";
 import { foldSearch, matchesVariant } from "../../../shared/product-search";
@@ -51,7 +51,6 @@ export function InventoryPage() {
     ),
     [opened, setSelected] = useState<any>(null),
     [delta, setDelta] = useState("");
-  const availability = useAction();
   const words = foldSearch(search.trim()).split(/\s+/);
   const balances = products?.filter((p) => matchesVariant(words, p)) ?? [];
   const ledger = movements?.filter((m) => matchesVariant(words, m)) ?? [];
@@ -86,7 +85,7 @@ export function InventoryPage() {
           Kardex de movimientos
         </button>
       </div>
-      <ErrorBox message={availability.error || error || movementError} />
+      <ErrorBox message={error || movementError} />
       <div className="panel">
         <div className="table-toolbar">
           <SearchBox
@@ -94,11 +93,13 @@ export function InventoryPage() {
             onChange={setSearch}
             placeholder="Buscar producto o SKU…"
           />
-          <span className="muted">Disponible = físico − reservado</span>
+          <span className="muted">
+            Disponibilidad para la venta en esta sucursal
+          </span>
         </div>
         {loading || movementLoading ? (
           <Loading />
-        ) : availability.error || error || movementError ? null : !(
+        ) : error || movementError ? null : !(
             tab === "balances" ? balances : ledger
           ).length ? (
           <Empty
@@ -150,7 +151,7 @@ export function InventoryPage() {
                     }
                   >
                     {p.counted
-                      ? p.on_hand - p.reserved
+                      ? p.available
                       : p.available
                         ? "Sin conteo"
                         : "Agotado"}
@@ -160,54 +161,19 @@ export function InventoryPage() {
                   {p.avg_cost === null ? "Sin determinar" : money(p.avg_cost)}
                 </td>
                 <td>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!p.offered}
-                      onChange={() =>
-                        availability.run(() =>
-                          command(
-                            "/admin/inventory/" + p.id + "/availability",
-                            {
-                              offered: !p.offered,
-                              available_today: !!p.available_today,
-                            },
-                            "PATCH",
-                          ),
-                        )
-                      }
-                    />
-                    Ofrecer en esta sucursal
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!p.available_today}
-                      onChange={() =>
-                        availability.run(() =>
-                          command(
-                            "/admin/inventory/" + p.id + "/availability",
-                            {
-                              offered: !!p.offered,
-                              available_today: !p.available_today,
-                            },
-                            "PATCH",
-                          ),
-                        )
-                      }
-                    />
-                    Agotado hasta que lo habilites
-                  </label>
-                  <Button
-                    disabled={!p.counted}
-                    variant="secondary compact"
-                    onClick={() => {
-                      setDelta("");
-                      setSelected(p);
-                    }}
-                  >
-                    Ajustar
-                  </Button>
+                  <div className="branch-stock-actions">
+                    <BranchAvailability variant={p} />
+                    <Button
+                      disabled={!p.counted}
+                      variant="secondary compact"
+                      onClick={() => {
+                        setDelta("");
+                        setSelected(p);
+                      }}
+                    >
+                      Ajustar
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -317,8 +283,7 @@ export function InventoryPage() {
             {delta && (
               <p role="status" className="info-note">
                 {validChange
-                  ? "Disponible después del ajuste: " +
-                    (freeUnits + change)
+                  ? "Disponible después del ajuste: " + (freeUnits + change)
                   : change < -freeUnits
                     ? "El retiro supera las unidades disponibles. Las unidades reservadas deben conservarse."
                     : "Ingresa una variación entera distinta de cero, hasta 100.000 unidades."}
