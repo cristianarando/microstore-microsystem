@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { transfer } from "./helpers/transfer";
 import {
   copyFile,
   chmod,
@@ -24,31 +24,6 @@ import { testStore } from "./helpers/store";
 import { seal } from "../src/server/core/crypto";
 import { digest, schema } from "../src/server/modules/operations/integrity";
 
-async function transfer(input: object) {
-  const windows = process.platform === "win32";
-  const child = spawn(
-    windows ? "py" : "python3",
-    [...(windows ? ["-3"] : []), "scripts/store-transfer.py"],
-    { windowsHide: true },
-  );
-  let out = "",
-    errors = "";
-  child.stdout.on("data", (chunk) => {
-    out += chunk;
-  });
-  child.stderr.on("data", (chunk) => {
-    errors += chunk;
-  });
-  const result = new Promise<void>((resolve, reject) => {
-    child.on("error", reject);
-    child.on("close", (code) =>
-      code === 0 ? resolve() : reject(new Error(errors)),
-    );
-  });
-  child.stdin.end(JSON.stringify(input));
-  await result;
-  return JSON.parse(out);
-}
 
 it("restores a large pre-migration store and encrypted receipts from portable files, then survives a restart", async () => {
   const root = await mkdtemp(join(tmpdir(), "microstore-transfer-"));
@@ -121,6 +96,11 @@ it("restores a large pre-migration store and encrypted receipts from portable fi
     )
       .bind(new Date().toISOString())
       .run();
+    await source.env.DB.batch([
+      source.env.DB.prepare("INSERT INTO cash_sessions(id,register_name,user_id,opening,opened_at) SELECT 'shift','Caja 1',id,0,'2020' FROM users"),
+      source.env.DB.prepare("INSERT INTO orders(id,code,channel,status,delivery_type,total,actor_id,created_at) SELECT 'old-pos','QA-REGISTER','POS','FULFILLED','PICKUP',800,id,'2020' FROM users"),
+      source.env.DB.prepare("INSERT INTO payments SELECT 'old-payment','old-pos','BANK_QR',800,NULL,id,'2020' FROM users"),
+    ]);
     await transfer({
       source: { url: server.url, operations_secret: secrets.OPERATIONS_SECRET },
       directory,
@@ -165,7 +145,7 @@ it("restores a large pre-migration store and encrypted receipts from portable fi
     server = await listenStore(reopened, { port: 0 });
     expect(
       await reopened.env.DB.prepare(
-        "SELECT code,delivery_zone_name FROM orders",
+        "SELECT code,delivery_zone_name FROM orders WHERE id='old'",
       ).first(),
     ).toEqual({ code: "QA-LEGACY", delivery_zone_name: null });
     expect(
@@ -173,6 +153,7 @@ it("restores a large pre-migration store and encrypted receipts from portable fi
         await (await reopened.env.BUCKET.get("brand.png"))!.arrayBuffer(),
       ),
     ).toEqual(logo);
+    expect(await reopened.env.DB.prepare("SELECT session_id,branch_id FROM orders WHERE id='old-pos'").first()).toEqual({session_id:"shift",branch_id:"principal"});
     expect(Buffer.from(await (await reopened.env.BUCKET.get("attachments/test.png"))!.arrayBuffer())).toEqual(receipt);
     expect(await reopened.env.DB.prepare("SELECT COUNT(*) AS n FROM customers").first()).toEqual({ n: 50001 });
     expect((await post(server.url, "/auth/login", login)).status).toBe(200);

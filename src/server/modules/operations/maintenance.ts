@@ -1,4 +1,4 @@
-import { Problem, type Bindings } from "../../core/contracts";
+import type { Bindings } from "../../core/contracts";
 import { now, one, rows, sql } from "../../core/db";
 import { pruneBackups } from "./backup";
 import { integrity } from "./integrity";
@@ -67,32 +67,4 @@ export async function maintenance(env: Bindings) {
   }
   await pruneBackups(env).catch(() => {});
   return integrity(env.DB);
-}
-
-export async function restoreSnapshot(env: Bindings, jobId: string) {
-  const { unseal } = await import("../../core/crypto");
-  const state = await one(
-    env.DB,
-    "SELECT * FROM restore_state WHERE id=1 AND job_id=?",
-    jobId,
-  );
-  if (!state)
-    throw new Problem(404, "RESTORE_NOT_FOUND", "Restauración no disponible.");
-  const object = await env.BUCKET.get(state.snapshot_key);
-  if (!object)
-    throw new Problem(
-      409,
-      "RESTORE_INVALID",
-      "Falta el respaldo de restauración.",
-    );
-  return {
-    state,
-    snapshot: JSON.parse(
-      await unseal(
-        await object.text(),
-        env.BACKUP_SECRET,
-        "microstore-backup-v1",
-      ),
-    ) as import("./integrity").Snapshot,
-  };
 }

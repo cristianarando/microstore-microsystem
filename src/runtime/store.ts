@@ -16,6 +16,7 @@ export type StoreSecrets = Partial<
     | "BACKUP_SECRET"
     | "OPERATIONS_SECRET"
     | "TRACKING_SECRET"
+    | "EXTERNAL_BACKUP_DIR"
     | "INSTALLATION_ID"
     | "LOCAL_DEMO"
   >
@@ -27,6 +28,7 @@ export function environmentSecrets(source: NodeJS.ProcessEnv): StoreSecrets {
     BACKUP_SECRET,
     OPERATIONS_SECRET,
     TRACKING_SECRET,
+    EXTERNAL_BACKUP_DIR,
     INSTALLATION_ID,
     LOCAL_DEMO,
   } = source;
@@ -36,6 +38,7 @@ export function environmentSecrets(source: NodeJS.ProcessEnv): StoreSecrets {
     BACKUP_SECRET,
     OPERATIONS_SECRET,
     TRACKING_SECRET,
+    EXTERNAL_BACKUP_DIR,
     INSTALLATION_ID,
     LOCAL_DEMO,
   };

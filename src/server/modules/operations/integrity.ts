@@ -1,12 +1,14 @@
 import type { QueryDatabase } from "../../../runtime/contracts";
 import { rows } from "../../core/db";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 export const SNAPSHOT_VERSION = "2";
 
 export const backupTables = [
   "store_config",
+  "branches",
   "users",
+  "staff_branches",
   "categories",
   "products",
   "variants",
@@ -14,9 +16,9 @@ export const backupTables = [
   "suppliers",
   "customers",
   "delivery_zones",
+  "cash_sessions",
   "orders",
   "order_items",
-  "cash_sessions",
   "payments",
   "purchases",
   "purchase_items",
@@ -34,6 +36,10 @@ export const backupTables = [
   "recovery_codes",
   "attachments",
   "refund_details",
+  "held_tickets",
+  "stock_counts",
+  "transfers",
+  "exchanges",
 ] as const;
 
 export type BackupFile = { key: string; backup_key: string; checksum: string; size: number };
@@ -69,18 +75,27 @@ export async function schema(db: QueryDatabase) {
     result[table] = (await rows(db, `PRAGMA table_info(${table})`)).map(
       (c) => c.name,
     );
-  return result;
+  return Object.fromEntries(
+    Object.entries(result).filter(([, columns]) => columns.length),
+  );
 }
 
 export async function integrity(db: QueryDatabase) {
+  const branched = (await rows(db, "PRAGMA table_info(inventory)")).some(
+    (col) => col.name === "branch_id",
+  );
   const fk = await rows(db, "PRAGMA foreign_key_check"),
     physical = await rows(
       db,
-      "SELECT variant_id FROM inventory i WHERE on_hand<>COALESCE((SELECT SUM(delta) FROM inventory_movements m WHERE m.variant_id=i.variant_id),0)",
+      "SELECT variant_id FROM inventory i WHERE on_hand<>COALESCE((SELECT SUM(delta) FROM inventory_movements m WHERE m.variant_id=i.variant_id" +
+        (branched ? " AND m.branch_id=i.branch_id" : "") +
+        "),0)",
     ),
     reservations = await rows(
       db,
-      "SELECT variant_id FROM inventory i WHERE reserved<>COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.variant_id=i.variant_id AND o.status IN('CONFIRMED','READY','OUT_FOR_DELIVERY')),0)",
+      "SELECT variant_id FROM inventory i WHERE reserved<>COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.variant_id=i.variant_id " +
+        (branched ? "AND o.branch_id=i.branch_id AND oi.counted=1 " : "") +
+        "AND o.status IN('CONFIRMED','READY','OUT_FOR_DELIVERY')),0)",
     ),
     cash = await rows(
       db,

@@ -1,3 +1,4 @@
+import { copyExternal } from "./external-copy";
 import { Problem, type Bindings } from "../../core/contracts";
 import { seal, sealBytes, unseal } from "../../core/crypto";
 import { guard, hash, now, one, rows, sql, uid } from "../../core/db";
@@ -99,6 +100,7 @@ async function collectSnapshot(env: Bindings, runId: string, createdKeys: Set<st
     };
     const mediaKeys = new Map<string, boolean>();
     for (const table of backupTables) {
+      if (!snapshot.schema[table]) continue;
       let records: Record<string, any>[] = [];
       let bytes = 0;
       let cursor = 0;
@@ -213,6 +215,27 @@ export async function createBackup(env: Bindings, runId: string) {
       now(),
       runId,
     ).run();
+    if (env.EXTERNAL_BACKUP_DIR) {
+      await sql(
+        env.DB,
+        "INSERT INTO external_copies VALUES(?,'RUNNING',?)",
+        runId,
+        now(),
+      ).run();
+      let status = "COMPLETED";
+      try {
+        await copyExternal(env, runId, snapshot, encrypted, checksum);
+      } catch {
+        status = "FAILED";
+      }
+      await sql(
+        env.DB,
+        "UPDATE external_copies SET status=?,recorded_at=? WHERE run_id=?",
+        status,
+        now(),
+        runId,
+      ).run();
+    }
     await pruneBackups(env).catch(() => {});
     return { id: runId, status: "COMPLETED", checksum };
   } catch (error) {

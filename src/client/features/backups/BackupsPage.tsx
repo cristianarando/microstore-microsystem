@@ -28,9 +28,7 @@ export function BackupsPage() {
         actions={
           <Button
             disabled={
-              !data?.available ||
-              busy ||
-              data?.runs.some((r: any) => r.running)
+              !data?.available || busy || data?.runs.some((r: any) => r.running)
             }
             onClick={async () => {
               setBusy(true);
@@ -54,6 +52,21 @@ export function BackupsPage() {
       {data && !data.available && (
         <p className="notice">
           La clave de cifrado de respaldos aún no está configurada.
+        </p>
+      )}
+      {data?.release && <p>Versión instalada · {data.release}</p>}
+      {data?.external && (
+        <p role="status" className="notice">
+          {data.external.last?.status === "FAILED" &&
+            "Falló la última copia externa. "}
+          {!data.external.last_valid ||
+          Date.now() - Date.parse(data.external.last_valid.recorded_at) >
+            36 * 3600000
+            ? "La copia externa está vencida o aún no se verificó."
+            : "Copia externa válida."}
+          {data.external.last_valid &&
+            " Última verificación: " +
+              date(data.external.last_valid.recorded_at)}
         </p>
       )}
       {integrity && (
@@ -125,9 +138,10 @@ export function BackupsPage() {
         </DataTable>
       </section>
       <p className="notice">
-        Usa la herramienta de respaldo para descargar una copia completa con todas
-        las partes de la base de datos y los archivos adjuntos. La herramienta
-        verifica cada archivo. Guarda las claves de recuperación por separado.
+        Usa la herramienta de respaldo para descargar una copia completa con
+        todas las partes de la base de datos y los archivos adjuntos. La
+        herramienta verifica cada archivo. Guarda las claves de recuperación por
+        separado.
       </p>
       <section className="panel">
         <div className="panel-heading">
