@@ -24,7 +24,7 @@ customerRoutes.get("/customers", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT c.*,COUNT(o.id) AS order_count,COALESCE(SUM(CASE WHEN o.status='FULFILLED' THEN o.total ELSE 0 END),0) AS sales FROM customers c LEFT JOIN orders o ON o.customer_id=c.id${where} GROUP BY c.id ORDER BY c.created_at DESC LIMIT 500`,
+      `SELECT c.*,COUNT(o.id) AS order_count,COALESCE(SUM(CASE WHEN o.status='FULFILLED' THEN o.total ELSE 0 END),0) AS sales FROM branch_customers c LEFT JOIN branch_orders o ON o.customer_id=c.id${where} GROUP BY c.id ORDER BY c.created_at DESC LIMIT 500`,
       ...words,
     ),
   );
@@ -36,7 +36,7 @@ customerRoutes.get("/customers/:id/orders", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      "SELECT id,code,status,total,created_at FROM orders WHERE customer_id=? ORDER BY created_at DESC",
+      "SELECT id,code,status,total,created_at FROM branch_orders WHERE customer_id=? ORDER BY created_at DESC",
       c.req.param("id"),
     ),
   );
@@ -60,7 +60,7 @@ customerRoutes.patch("/customers/:id", async (c) => {
       "PHONE_INVALID",
       "Ingresa un celular boliviano válido.",
     );
-  if (!(await one(db, "SELECT id FROM customers WHERE id=?", id)))
+  if (!(await one(db, "SELECT id FROM branch_customers WHERE id=?", id)))
     throw new Problem(404, "NOT_FOUND", "Cliente no encontrado.");
   const duplicate = await one(
     db,
@@ -105,9 +105,15 @@ customerRoutes.delete("/customers/:id", async (c) => {
   authorize(user, "finance");
   const id = c.req.param("id"),
     db = c.env.DB;
-  if (!(await one(db, "SELECT id FROM customers WHERE id=?", id)))
+  if (!(await one(db, "SELECT id FROM branch_customers WHERE id=?", id)))
     throw new Problem(404, "NOT_FOUND", "Cliente no encontrado.");
-  if (await one(db, "SELECT id FROM orders WHERE customer_id=? LIMIT 1", id))
+  if (
+    await one(
+      db,
+      "SELECT id FROM branch_orders WHERE customer_id=? LIMIT 1",
+      id,
+    )
+  )
     throw new Problem(
       409,
       "CUSTOMER_HAS_ORDERS",
@@ -123,7 +129,7 @@ customerRoutes.delete("/customers/:id", async (c) => {
       [
         guard(
           db,
-          "EXISTS(SELECT 1 FROM customers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM orders WHERE customer_id=?)",
+          "EXISTS(SELECT 1 FROM customers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM branch_orders WHERE customer_id=?)",
           id,
           id,
         ),

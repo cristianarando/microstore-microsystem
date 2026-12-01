@@ -1,3 +1,4 @@
+import { useData } from "../../core/hooks";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -11,14 +12,14 @@ import {
   X,
 } from "lucide-react";
 import { can, useApp } from "../../core/context";
-import { api } from "../../core/api";
+import { api, clientBranch } from "../../core/api";
 import { labels, money } from "../../core/format";
 import { LoginPage, staffHome } from "../auth";
 import { adminNavItems, breadcrumbLabels } from "./navigation";
 import { useOrderEvents } from "./use-order-events";
 
 export function AdminShell() {
-  const { user, setUser, store, refresh } = useApp(),
+  const { user, setUser, store, refresh, revision } = useApp(),
     [mobile, setMobile] = useState(false),
     [logoFailed, setLogoFailed] = useState(false),
     location = useLocation(),
@@ -27,6 +28,20 @@ export function AdminShell() {
     enabled: Boolean(user && can(user, "sales")),
     onSync: refresh,
   });
+  const { data: branches } = useData<any[]>(
+    user ? "/admin/branches" : null,
+    revision,
+  );
+  useEffect(() => {
+    const active = branches?.find((b) => b.active);
+    if (!active || !user) return;
+    const selected = branches?.find((b) => b.id === clientBranch());
+    const historyKey = "microstore-history-branch:" + user.id;
+    if (selected?.active || (selected && sessionStorage.getItem(historyKey) === selected.id)) return;
+    sessionStorage.removeItem(historyKey);
+    sessionStorage.setItem("microstore-branch:" + user.id, active.id);
+    window.location.reload();
+  }, [branches, user]);
   const menuButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const lastLocation = useRef(location.key);
@@ -73,7 +88,10 @@ export function AdminShell() {
         id="admin-sidebar"
         className={"sidebar " + (mobile ? "mobile-open" : "")}
       >
-        <Link to={staffHome(user.role)} className="wordmark">
+        <Link
+          to={staffHome(user.role, store?.pos_enabled !== 0)}
+          className="wordmark"
+        >
           <span className="brand-symbol">m</span>microstore
           <span className="brand-dot">.</span>
         </Link>
@@ -112,11 +130,13 @@ export function AdminShell() {
               {label}
             </NavLink>
           ))}
-          <Link to="/" target="_blank">
-            <Store size={19} />
-            Ver mi tienda
-            <ArrowUpRight size={15} className="nav-external" />
-          </Link>
+          {store?.catalog_enabled !== 0 && (
+            <Link to="/" target="_blank">
+              <Store size={19} />
+              Ver mi tienda
+              <ArrowUpRight size={15} className="nav-external" />
+            </Link>
+          )}
         </nav>
         <div className="sidebar-bottom">
           <span className="avatar">{user.name.slice(0, 2).toUpperCase()}</span>
@@ -163,6 +183,32 @@ export function AdminShell() {
             >
               <Menu size={20} />
             </button>
+            {branches?.length === 1 && store?.branches?.length > 1 && (
+              <strong>{branches[0].name}</strong>
+            )}
+            {branches && branches.length > 1 && (
+              <select
+                aria-label="Sucursal activa"
+                value={clientBranch() ?? branches[0].id}
+                onChange={(e) => {
+                  const historyKey = "microstore-history-branch:" + user.id;
+                  if (branches.find((b) => b.id === e.target.value)?.active) sessionStorage.removeItem(historyKey);
+                  else sessionStorage.setItem(historyKey, e.target.value);
+                  sessionStorage.setItem(
+                    "microstore-branch:" + user.id,
+                    e.target.value,
+                  );
+                  window.location.reload();
+                }}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.active ? "" : " (historial)"}
+                  </option>
+                ))}
+              </select>
+            )}
             <span className="breadcrumb">
               Mi comercio <span>/</span> <strong>{currentTitle}</strong>
             </span>
@@ -171,11 +217,13 @@ export function AdminShell() {
             <span className="online-indicator" data-online={navigator.onLine}>
               <i /> {navigator.onLine ? "Sistema en línea" : "Sin conexión"}
             </span>
-            {can(user, "sales") && location.pathname !== "/pos" && (
-              <Link className="button compact" to="/pos">
-                <Plus size={16} /> Nueva venta
-              </Link>
-            )}
+            {store?.pos_enabled !== 0 &&
+              can(user, "sales") &&
+              location.pathname !== "/pos" && (
+                <Link className="button compact" to="/pos">
+                  <Plus size={16} /> Nueva venta
+                </Link>
+              )}
             <span className="avatar small">
               {user.name.slice(0, 2).toUpperCase()}
             </span>

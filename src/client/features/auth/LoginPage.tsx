@@ -5,16 +5,18 @@ import { api } from "../../core/api";
 import { useApp } from "../../core/context";
 import { Field, Form } from "../../components";
 
-export function staffHome(role: string) {
+export function staffHome(role: string, posEnabled = true) {
   return role === "SELLER"
-    ? "/pos"
+    ? posEnabled
+      ? "/pos"
+      : "/admin/pedidos"
     : role === "INVENTORY"
       ? "/admin/inventario"
       : "/admin";
 }
 
 export function LoginPage() {
-  const { setUser } = useApp(),
+  const { setUser, store } = useApp(),
     [setup, setSetup] = useState(false),
     [demo, setDemo] = useState(false),
     [recovery, setRecovery] = useState(""),
@@ -97,7 +99,9 @@ export function LoginPage() {
                   body: JSON.stringify(Object.fromEntries(f)),
                 });
                 setUser(user);
-                navigate(staffHome(user.role), { replace: true });
+                navigate(staffHome(user.role, store?.pos_enabled !== 0), {
+                  replace: true,
+                });
               }
             }}
           >

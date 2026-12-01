@@ -21,6 +21,11 @@ export function App() {
 
   const updateUser = (next: any) => {
     setCommandActor(next?.id ?? null);
+    if (next?.branch_ids?.length) {
+      const storageKey = "microstore-branch:" + next.id;
+      if (!next.branch_ids.includes(sessionStorage.getItem(storageKey)))
+        sessionStorage.setItem(storageKey, next.branch_ids[0]);
+    }
     setUser(next);
   };
 

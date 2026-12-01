@@ -1,3 +1,4 @@
+import { BranchesPanel } from "./BranchesPanel";
 import { useEffect, useState } from "react";
 import { can, useApp } from "../../core/context";
 import { command } from "../../core/api";
@@ -18,7 +19,7 @@ import { DeliveryZonesPanel } from "./DeliveryZonesPanel";
 import { CategoriesPanel } from "./CategoriesPanel";
 
 export function ConfigurationPage() {
-  const { setStore, user } = useApp(),
+  const { setStore, user, store } = useApp(),
     [configRev] = useState(0),
     [zonesRev, setZonesRev] = useState(0),
     [categoriesRev, setCategoriesRev] = useState(0),
@@ -81,6 +82,7 @@ export function ConfigurationPage() {
       )}
       <div className="settings-grid">
         <StoreDetailsForm
+          key={formKey}
           config={latestConfig}
           formKey={formKey}
           dirty={dirty}
@@ -97,6 +99,7 @@ export function ConfigurationPage() {
           }}
         />
         <div>
+          {owner && <BranchesPanel />}
           <StoreMediaPanel
             config={latestConfig}
             owner={owner}
@@ -176,9 +179,7 @@ export function ConfigurationPage() {
                 command(
                   "/admin/categories/" +
                     modal.deleteCategory.id +
-                    (modal.deleteCategory.product_count > 0
-                      ? "?detach=1"
-                      : ""),
+                    (modal.deleteCategory.product_count > 0 ? "?detach=1" : ""),
                   {},
                   "DELETE",
                 )
@@ -204,6 +205,9 @@ export function ConfigurationPage() {
                   ? command("/admin/delivery-zones", {
                       name: fstr(f, "name"),
                       fee: toCents(f.get("fee")),
+                      ...(f.get("branch")
+                        ? { branch_id: f.get("branch") }
+                        : {}),
                     })
                   : modal === "category"
                     ? command("/admin/categories", { name: fstr(f, "name") })
@@ -213,6 +217,9 @@ export function ConfigurationPage() {
                           {
                             name: fstr(f, "name"),
                             fee: toCents(f.get("fee")),
+                            ...(f.get("branch")
+                              ? { branch_id: f.get("branch") }
+                              : {}),
                           },
                           "PATCH",
                         )
@@ -232,6 +239,22 @@ export function ConfigurationPage() {
                   required
                 />
               </Field>
+              {(modal === "zone" || modal.editZone) &&
+                store?.branches?.length > 1 && (
+                  <Field label="Sucursal responsable">
+                    <select
+                      name="branch"
+                      defaultValue={modal.editZone?.branch_id ?? ""}
+                    >
+                      <option value="">Sucursal activa</option>
+                      {store.branches.map((b: any) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
               {(modal === "zone" || modal.editZone) && (
                 <Field label="Tarifa fija">
                   <MoneyInput

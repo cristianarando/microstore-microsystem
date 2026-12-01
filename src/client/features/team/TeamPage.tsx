@@ -60,6 +60,10 @@ type TeamModal =
 
 export function TeamPage() {
   const { revision, refresh, user } = useApp(),
+    { data: branches } = useData<any[]>(
+      user?.role === "OWNER" ? "/admin/branches" : null,
+      revision,
+    ),
     { data, error } = useData<any[]>("/admin/team", revision),
     [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">(
       "ACTIVE",
@@ -139,7 +143,9 @@ export function TeamPage() {
                 <td>{labels[u.role]}</td>
                 <td>
                   <span
-                    className={"status-pill " + (u.active ? "active" : "inactive")}
+                    className={
+                      "status-pill " + (u.active ? "active" : "inactive")
+                    }
                   >
                     {u.active ? "Activo" : "Desactivado"}
                   </span>
@@ -220,7 +226,12 @@ export function TeamPage() {
               setModal(null);
               refresh();
             }}
-            onSubmit={(f) => command("/admin/team", Object.fromEntries(f))}
+            onSubmit={(f) =>
+              command("/admin/team", {
+                ...Object.fromEntries(f),
+                ...(branches?.length ? { branches: f.getAll("branches") } : {}),
+              })
+            }
           >
             <Field label="Nombre">
               <input name="name" required />
@@ -247,6 +258,20 @@ export function TeamPage() {
               columns={1}
               options={ROLE_OPTIONS}
             />
+            <fieldset>
+              <legend>Sucursales autorizadas</legend>
+              {branches?.map((b: any) => (
+                <label key={b.id}>
+                  <input
+                    type="checkbox"
+                    name="branches"
+                    value={b.id}
+                    defaultChecked={b.id === branches[0].id}
+                  />
+                  {b.name}
+                </label>
+              ))}
+            </fieldset>
           </Form>
         </Modal>
       )}
@@ -290,6 +315,24 @@ export function TeamPage() {
             <p className="info-note">
               Si cambias el correo o el rol, se cerrarán sus sesiones activas.
             </p>
+            <fieldset>
+              <legend>Sucursales autorizadas</legend>
+              {branches?.map((b: any) => (
+                <label key={b.id}>
+                  <input
+                    type="checkbox"
+                    name="branches"
+                    value={b.id}
+                    defaultChecked={
+                      modal.kind === "edit"
+                        ? JSON.parse(modal.item.branch_ids).includes(b.id)
+                        : b.id === branches[0].id
+                    }
+                  />
+                  {b.name}
+                </label>
+              ))}
+            </fieldset>
           </Form>
         </Modal>
       )}

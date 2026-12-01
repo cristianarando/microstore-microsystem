@@ -20,6 +20,7 @@ import { posRoutes } from "./pos";
 import { cashSessionRoutes, expenseRoutes } from "./cash";
 import { customerRoutes } from "./customers";
 import {
+  branchRoutes,
   deliveryZoneRoutes,
   publicDeliveryZoneRoutes,
   publicStoreRoutes,
@@ -47,6 +48,7 @@ export function registerModules(app: Hono<AppEnv>) {
   app.route("/api/v1", operationsRoutes);
 
   // Admin domain APIs (/api/v1/admin/*)
+  app.route("/api/v1/admin", branchRoutes);
   app.route("/api/v1/admin", categoryRoutes);
   app.route("/api/v1/admin", productRoutes);
   app.route("/api/v1/admin", catalogImportRoutes);

@@ -1,3 +1,4 @@
+import { branchUrl } from "../../core/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type LiveOrderNotice = {
@@ -48,7 +49,7 @@ export function useOrderEvents({
       return;
     }
 
-    const source = new EventSource("/api/v1/admin/orders/events");
+    const source = new EventSource(branchUrl("/api/v1/admin/orders/events"));
 
     const onOpen = () => {
       if (hasConnectedRef.current) onSyncRef.current();

@@ -1,3 +1,4 @@
+import { staffBranch } from "../modules/store/branches";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { ZodError } from "zod";
@@ -93,12 +94,32 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
     await next();
   });
 
+  app.use("/api/v1/public/*", async (c, next) => {
+    if (
+      /^\/api\/v1\/public\/(selection|variant-filters|availability|product(?:s)?|categories)(?:\/|$)/.test(
+        c.req.path,
+      ) &&
+      (
+        await one(
+          c.env.DB,
+          "SELECT catalog_enabled FROM store_config WHERE id=1",
+        )
+      )?.catalog_enabled === 0
+    )
+      throw new Problem(
+        404,
+        "CATALOG_DISABLED",
+        "El catálogo público está deshabilitado.",
+      );
+    await next();
+  });
+
   app.use("/api/v1/admin/*", async (c, next) => {
     const user = await currentUser(c.req.raw, c.env.DB);
     if (!user)
       throw new Problem(401, "UNAUTHORIZED", "Inicia sesión para continuar.");
     c.set("user", user);
-    await next();
+    await staffBranch(c, next);
   });
 
   app.use("/api/v1/pos/*", async (c, next) => {
@@ -106,7 +127,7 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
     if (!user)
       throw new Problem(401, "UNAUTHORIZED", "Inicia sesión para continuar.");
     c.set("user", user);
-    await next();
+    await staffBranch(c, next);
   });
 
   app.onError((error, c) => {

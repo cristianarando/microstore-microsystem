@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { can, useApp } from "../../core/context";
 import { api, command } from "../../core/api";
 import { fstr } from "../../core/hooks";
@@ -20,6 +21,9 @@ export function StoreDetailsForm({
   const { user } = useApp();
   const owner = can(user, "owner");
 
+  const [catalog, setCatalog] = useState(!!config.catalog_enabled);
+  const [orders, setOrders] = useState(!!config.orders_enabled);
+
   return (
     <Panel
       title="Datos del comercio"
@@ -37,13 +41,22 @@ export function StoreDetailsForm({
               whatsapp: normalizeMerchantWhatsapp(rawWhatsapp) ?? rawWhatsapp,
               ...Object.fromEntries(
                 [
+                  "catalog_enabled",
+                  "orders_enabled",
+                  "pos_enabled",
                   "pickup_enabled",
                   "delivery_enabled",
                   "payment_cash",
                   "payment_transfer",
                   "payment_qr",
                   "maintenance_mode",
-                ].map((key) => [key, f.get(key) === "on"]),
+                ].map((key) => [
+                  key,
+                  !orders &&
+                  (key === "pickup_enabled" || key === "delivery_enabled")
+                    ? !!config[key]
+                    : f.get(key) === "on",
+                ]),
               ),
               pending_expiry_hours: Number(f.get("pending_expiry_hours")),
               version: config.version,
@@ -152,7 +165,62 @@ export function StoreDetailsForm({
             />
           </Field>
           <h3>Operación y disponibilidad</h3>
+          <Field label="Aplicar perfil inicial">
+            <select
+              disabled={!owner}
+              defaultValue=""
+              onChange={(e) => {
+                const profile = e.target.value,
+                  form = e.currentTarget.form;
+                if (!form || !profile) return;
+                setCatalog(profile !== "pos");
+                setOrders(profile === "online" || profile === "complete");
+                (
+                  form.elements.namedItem("pos_enabled") as HTMLInputElement
+                ).checked = profile === "pos" || profile === "complete";
+                onDirtyChange(true);
+              }}
+            >
+              <option value="">Personalizado</option>
+              <option value="catalog">Solo catálogo</option>
+              <option value="online">Catálogo y pedidos online</option>
+              <option value="pos">Solo punto de venta</option>
+              <option value="complete">Tienda y punto de venta</option>
+            </select>
+          </Field>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              name="catalog_enabled"
+              checked={catalog}
+              disabled={!owner}
+              onChange={(e) => {
+                setCatalog(e.target.checked);
+                if (!e.target.checked) setOrders(false);
+              }}
+            />
+            Catálogo público
+          </label>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              name="orders_enabled"
+              checked={orders && catalog}
+              disabled={!owner || !catalog}
+              onChange={(e) => setOrders(e.target.checked)}
+            />
+            Pedidos online
+          </label>
+          {!catalog && !!config.catalog_enabled && (
+            <p role="alert" className="notice">
+              Al guardar, se ocultará el catálogo y se pausarán los pedidos
+              online nuevos, incluso desde enlaces y carritos abiertos. Podrás
+              seguir atendiendo los pedidos registrados y tus clientes
+              conservarán el seguimiento.
+            </p>
+          )}
           {[
+            ["pos_enabled", "Punto de venta"],
             ["pickup_enabled", "Retiro en tienda"],
             ["delivery_enabled", "Delivery en zonas habilitadas"],
             ["payment_cash", "Cobro en efectivo"],
@@ -168,7 +236,11 @@ export function StoreDetailsForm({
                 type="checkbox"
                 name={key}
                 defaultChecked={!!config[key]}
-                disabled={!owner}
+                disabled={
+                  !owner ||
+                  ((!catalog || !orders) &&
+                    (key === "pickup_enabled" || key === "delivery_enabled"))
+                }
               />
               {label}
             </label>

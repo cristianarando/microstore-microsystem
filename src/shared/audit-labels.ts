@@ -1,4 +1,13 @@
 export const auditLabels: Record<string, string> = {
+  "branch-create": "Creación de sucursal",
+  "branch-edit": "Edición de sucursal",
+  "product-counting": "Cambio de control de existencias",
+  availability: "Disponibilidad en sucursal",
+  "count-start": "Inicio de conteo físico",
+  "count-apply": "Aplicación de conteo físico",
+  dispatch: "Despacho de traslado",
+  receive: "Recepción de traslado",
+  "ticket-hold": "Ticket en espera",
   "public-order": "Solicitud online",
   pos: "Venta POS",
   "order-transition": "Cambio de estado",

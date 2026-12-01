@@ -1,3 +1,4 @@
+import type { Database } from "../../../runtime/contracts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, Problem, text, type AppEnv } from "../../core/contracts";
@@ -32,12 +33,30 @@ const userHistorySql = (userIdRef: string) => `(
   EXISTS(SELECT 1 FROM import_jobs WHERE actor_id=${userIdRef})
 )`;
 
+function assignments(db: Database, id: string, branches: string[] | undefined) {
+  if (!branches) return [];
+  return [
+    guard(
+      db,
+      "NOT EXISTS(SELECT 1 FROM cash_sessions WHERE user_id=? AND closed_at IS NULL AND branch_id NOT IN (" +
+        branches.map(() => "?").join(",") +
+        "))",
+      id,
+      ...branches,
+    ),
+    sql(db, "DELETE FROM staff_branches WHERE user_id=?", id),
+    ...branches.map((b) =>
+      sql(db, "INSERT INTO staff_branches VALUES(?,?)", id, b),
+    ),
+  ];
+}
+
 teamRoutes.get("/team", async (c) => {
   authorize(c.get("user"), "finance");
   return c.json(
     await rows(
       c.env.DB,
-      `SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,CASE WHEN ${userHistorySql("u.id")} THEN 1 ELSE 0 END AS has_history FROM users u ORDER BY u.created_at`,
+      `SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,(SELECT json_group_array(branch_id) FROM staff_branches WHERE user_id=u.id) AS branch_ids,CASE WHEN ${userHistorySql("u.id")} THEN 1 ELSE 0 END AS has_history FROM users u ORDER BY u.created_at`,
     ),
   );
 });
@@ -53,6 +72,7 @@ teamRoutes.post("/team", async (c) => {
           .max(200)
           .transform((s) => s.toLowerCase()),
         password: z.string().min(12).max(128),
+        branches: z.array(text).min(1).optional(),
         role: z.enum(["ADMIN", "SELLER", "INVENTORY"]),
       })
       .parse(await c.req.json()),
@@ -81,6 +101,7 @@ teamRoutes.post("/team", async (c) => {
           body.role,
           now(),
         ),
+        ...assignments(c.env.DB, id, body.branches ?? undefined),
       ],
       user,
       c.get("requestId"),
@@ -99,6 +120,7 @@ teamRoutes.patch("/team/:id", async (c) => {
           .email()
           .max(200)
           .transform((s) => s.toLowerCase()),
+        branches: z.array(text).min(1).optional(),
         role: z.enum(["ADMIN", "SELLER", "INVENTORY"]),
       })
       .parse(await c.req.json()),
@@ -132,7 +154,11 @@ teamRoutes.patch("/team/:id", async (c) => {
       body,
       { ok: true },
       [
-        guard(db, "EXISTS(SELECT 1 FROM users WHERE id=? AND role<>'OWNER')", id),
+        guard(
+          db,
+          "EXISTS(SELECT 1 FROM users WHERE id=? AND role<>'OWNER')",
+          id,
+        ),
         sql(
           db,
           "UPDATE users SET name=?,email=?,role=? WHERE id=?",
@@ -141,6 +167,7 @@ teamRoutes.patch("/team/:id", async (c) => {
           body.role,
           id,
         ),
+        ...assignments(db, id, body.branches),
         ...(shouldRotate ? rotateCredentials(db, id) : []),
       ],
       user,

@@ -13,7 +13,7 @@ async function deleteIfUnreferenced(
   if (!objectKey) return;
   const used = await one(
     env.DB,
-    "SELECT id FROM products WHERE image_key=? UNION ALL SELECT id FROM store_config WHERE logo_key=? OR qr_key=? UNION ALL SELECT id FROM attachments WHERE object_key=? LIMIT 1",
+    "SELECT id FROM products WHERE image_key=? UNION ALL SELECT id FROM store_config WHERE logo_key=? OR qr_key=? UNION ALL SELECT id FROM branch_attachments WHERE object_key=? LIMIT 1",
     objectKey,
     objectKey,
     objectKey,
@@ -165,7 +165,13 @@ mediaRoutes.post("/admin/expenses/:id/attachments", async (c) => {
   const user = c.get("user");
   authorize(user, "finance");
   const expenseId = c.req.param("id");
-  if (!(await one(c.env.DB, "SELECT id FROM expenses WHERE id=?", expenseId)))
+  if (
+    !(await one(
+      c.env.DB,
+      "SELECT id FROM branch_expenses WHERE id=?",
+      expenseId,
+    ))
+  )
     throw new Problem(404, "NOT_FOUND", "Gasto no encontrado.");
   const buffer = await c.req.arrayBuffer(),
     sanitized = await sanitizePng(buffer),
@@ -220,7 +226,7 @@ mediaRoutes.get("/admin/expenses/:id/attachments", async (c) => {
   return c.json(
     (
       await c.env.DB.prepare(
-        "SELECT id,filename,created_at FROM attachments WHERE expense_id=? ORDER BY created_at DESC",
+        "SELECT id,filename,created_at FROM branch_attachments WHERE expense_id=? ORDER BY created_at DESC",
       )
         .bind(c.req.param("id"))
         .all()
@@ -232,7 +238,7 @@ mediaRoutes.get("/admin/attachments/:id", async (c) => {
   authorize(c.get("user"), "finance");
   const attachment = await one(
     c.env.DB,
-    "SELECT * FROM attachments WHERE id=?",
+    "SELECT * FROM branch_attachments WHERE id=?",
     c.req.param("id"),
   );
   if (!attachment)

@@ -3,6 +3,12 @@ async function request(
   options: RequestInit,
 ): Promise<Response> {
   try {
+    const branch = clientBranch();
+    if (branch && /\/api\/v1\/(admin|pos)\//.test(String(input))) {
+      const headers = new Headers(options.headers);
+      headers.set("X-Branch-Id", branch);
+      options = { ...options, headers };
+    }
     return await fetch(input, options);
   } catch {
     throw new Error(
@@ -111,13 +117,33 @@ export async function api<T = any>(
 }
 
 let commandActor: string | null = null;
+export function clientBranch() {
+  return commandActor && typeof sessionStorage !== "undefined"
+    ? sessionStorage.getItem("microstore-branch:" + commandActor)
+    : null;
+}
+export function branchUrl(url: string) {
+  const branch = clientBranch();
+  return branch
+    ? url +
+        (url.includes("?") ? "&" : "?") +
+        "branch=" +
+        encodeURIComponent(branch)
+    : url;
+}
 export function setCommandActor(actor: string | null) {
   commandActor = actor;
 }
 
 async function intentKey(path: string, body: unknown) {
   return hashIntent(
-    (path.startsWith("/public/") ? "" : JSON.stringify(commandActor) + ":") +
+    (path.startsWith("/public/")
+      ? ""
+      : JSON.stringify(commandActor) +
+        ":" +
+        (clientBranch() && clientBranch() !== "principal"
+          ? clientBranch() + ":"
+          : "")) +
       path +
       JSON.stringify(body),
   );

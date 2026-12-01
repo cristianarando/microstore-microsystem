@@ -1,8 +1,9 @@
+import { allowedBranches } from "../store/branches";
 import { Hono } from "hono";
 import { z } from "zod";
 import { Problem, type AppEnv } from "../../core/contracts";
 import { guard, hash, now, one, rotateCredentials, sql, uid } from "../../core/db";
-import { secondFactor } from "./account";
+import { secondFactor } from "./credential-proof";
 import { bytesToHex, passwordHash, verifyPassword } from "./password";
 import { currentUser, extractSessionCookie, rateLimit } from "./session";
 
@@ -156,6 +157,9 @@ authRoutes.post("/login", async (c) => {
     name: user.name,
     email: user.email,
     role: user.role,
+    branch_ids: (
+      await allowedBranches(c.env.DB, { id: user.id, role: user.role })
+    ).map((b) => b.id),
   });
 });
 
@@ -163,7 +167,10 @@ authRoutes.get("/me", async (c) => {
   const user = await currentUser(c.req.raw, c.env.DB);
   if (!user)
     throw new Problem(401, "UNAUTHORIZED", "Inicia sesión para continuar.");
-  return c.json(user);
+  return c.json({
+    ...user,
+    branch_ids: (await allowedBranches(c.env.DB, user)).map((b) => b.id),
+  });
 });
 
 authRoutes.post("/logout", async (c) => {
