@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { dialog } from "./fixtures";
 
@@ -95,6 +96,11 @@ export function registerMultiBranch() {
     await expect(receipt).toContainText("30,00");
     await expect(receipt).toContainText("70,00");
     await expect(receipt).toContainText("20,00");
+    const receiptContrast = await new AxeBuilder({ page })
+      .include(".sale-success")
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(receiptContrast.violations).toEqual([]);
     await receipt.getByRole("button", { name: "Nueva venta" }).click();
     await page.getByRole("button", { name: /Venta actual \(0\)/ }).click();
     await page.getByRole("button", { name: "Retomar Ana" }).click();

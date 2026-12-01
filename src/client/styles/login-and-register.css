@@ -399,7 +399,7 @@
 }
 .sale-success p {
   font-size: 12px;
-  color: #a5a5a5;
+  color: var(--muted);
 }
 .sale-success > .button {
   width: 100%;
