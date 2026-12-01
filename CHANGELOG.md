@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 — Configurable branch operations
+
+- Ship English installation, onboarding, user and recovery manuals in the runtime ZIP and [repository guide index](docs/guides/README.md).
+- Share checkout and partial-return logic across sales channels and separate order, inventory, catalog and backup handlers by operation.
+- Add Spanish catalog exchange and SKU price updates with unit selection and preview.
+- Migrate historical stock, live orders and cash sessions to Principal. Add branch grants, branch-aware alerts, delivery zones and reporting.
+- Add editable sales profiles, per-product counting, manual branch availability, physical counts and two-stage transfers.
+- Add manual split tenders, held tickets, optional POS customer selection and linked variant exchanges.
+- Publish verified external backup directories compatible with the existing restore client. Surface release and copy status in the owner dashboard.
+
 ## Featured carousel correction
 
 - Separate the home page’s bounded “Destacados” carousel from the complete searchable catalog at `/catalogo`.

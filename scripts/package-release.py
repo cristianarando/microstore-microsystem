@@ -8,20 +8,16 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
 README = """# Microstore runtime
 
-Requires Node.js 24.10 or newer. Extract to a private directory and run from that directory.
+Extract the ZIP to a private release directory. From that directory, run
+`node scripts/setup-env.mjs` to generate credentials for a new business.
+Choose the persistent data directory in `.env` before starting the server.
 
-For a new installation, run `pnpm setup:env`, select a persistent DATA_DIR
-in .env, then run `pnpm start`. The installer opens at http://127.0.0.1:3000/admin.
-The application and its dependencies are already compiled. The optional backup
-CLI uses Python 3.9 or newer.
+Follow the [installation guide](docs/guides/installation.md) for startup,
+the first owner account and the public domain. For an existing business,
+follow [backups, upgrades and recovery](docs/guides/maintenance-and-recovery.md).
 
-For an existing installation, preserve the original keys and data directory.
-Stop the previous service, take a complete recovery copy, and run the new
-release against an isolated copy before switching the live service. The process
-applies pending database migrations at startup. Set PUBLIC_ORIGIN to your public
-HTTPS origin and run behind the TLS reverse proxy before opening to shoppers.
-
-For migration and recovery see docs/05-security-and-operations.md.
+The [field guide index](docs/guides/README.md) also includes the business
+implementation guide and the daily user manual.
 """
 
 
@@ -33,11 +29,16 @@ def main():
         "dist/server/index.js", "scripts/setup-env.mjs", "scripts/store-transfer.py",
         "docs/05-security-and-operations.md", "docs/reference/routes.json",
     ]
-    for directory, pattern in (("dist/client", "**/*"), ("drizzle", "*.sql")):
+    for directory, pattern in (("dist/client", "**/*"), ("drizzle", "*.sql"), ("docs/guides", "*.md")):
         files.extend(path.relative_to(ROOT).as_posix() for path in sorted((ROOT / directory).glob(pattern)) if path.is_file())
-    required = {"dist/client/index.html", "dist/client/offline-shell.html", "dist/client/sw.js"}
+    required = {
+        "dist/client/index.html", "dist/client/offline-shell.html", "dist/client/sw.js",
+        "dist/client/plantilla-catalogo.csv", "docs/guides/README.md",
+        "docs/guides/installation.md", "docs/guides/new-business.md",
+        "docs/guides/user-manual.md", "docs/guides/maintenance-and-recovery.md",
+    }
     if not required.issubset(files) or not any(name.startswith("drizzle/") for name in files):
-        raise RuntimeError("Build the store and include its migrations before packaging.")
+        raise RuntimeError("The runtime assets, guides or migrations are missing from the release.")
     OUTPUTS.mkdir(exist_ok=True)
     destination = OUTPUTS / "microstore-self-hosted.zip"
     with tempfile.NamedTemporaryFile(dir=OUTPUTS, delete=False, suffix=".tmp") as handle:

@@ -60,10 +60,12 @@ Generated securely with `pnpm setup:env` ([`scripts/setup-env.mjs`](../scripts/s
 | `PUBLIC_ORIGIN` | Production | Exact public HTTPS origin (e.g., `https://store.example.com`) |
 | `INSTALLATION_ID` | Yes | Unique installation UUID |
 | `SETUP_TOKEN` | First setup | Installation token required to create the initial `OWNER` at `/admin` |
-| `AUTH_SECRET` | Yes | Cryptographic secret for session handling |
+| `AUTH_SECRET` | Yes | Protects authenticator enrollment secrets |
 | `TRACKING_SECRET` | Yes | HMAC secret for public order tracking tokens (`/pedido/:token`) |
-| `BACKUP_SECRET` | Backups | 256-bit secret for AES-256-GCM backup encryption |
-| `OPERATIONS_SECRET` | Restore | Operational secret guarding isolated database restoration |
+| `BACKUP_SECRET` | Yes | Deployment secret for AES-256-GCM backup encryption |
+| `OPERATIONS_SECRET` | Yes | Operational secret guarding isolated database restoration |
+| `EXTERNAL_BACKUP_DIR` | Optional | Absolute existing directory for verified portable backup copies |
+| `TRUST_PROXY_IP` | Optional | Address of the reverse proxy trusted to forward client IP information |
 
 On POSIX hosts, run the service with its own account. A pre-created `DATA_DIR` must be owned by that account and have mode `0700`. The runtime checks the directory and restricts SQLite files before opening them. On Windows, grant the service account and authorized administrators access through the directory's ACL.
 
@@ -71,19 +73,10 @@ On POSIX hosts, run the service with its own account. A pre-created `DATA_DIR` m
 
 ## 4. Deployment, Daily Maintenance & Verification
 
-1. **Production bootstrap:**
-   ```sh
-   pnpm install --frozen-lockfile
-   pnpm setup:env
-   pnpm build
-   pnpm start
-   ```
-   Configure `PUBLIC_ORIGIN` in `.env` and run Microstore behind a TLS-terminating reverse proxy (Caddy, Nginx, or Cloudflare Tunnel). Never expose unencrypted HTTP directly to the public Internet.
+Install the compiled release, configure a persistent data directory and set up the public origin using the [installation guide](guides/installation.md). The owner verifies physical stock, reservations, foreign keys and cash in “Respaldos e integridad”. The [maintenance guide](guides/maintenance-and-recovery.md) covers backup scheduling, external storage, retention and recovery drills.
 
-2. **Scheduled maintenance tasks:**
-   [`src/server/modules/operations/maintenance.ts`](../src/server/modules/operations/maintenance.ts) periodically expires unconfirmed online requests older than `store_config.pending_expiry_hours`, cleans expired rate-limit/idempotency rows, and prunes old backup runs according to retention limits.
+For order notifications, the authenticated sales event stream at `GET /api/v1/admin/orders/events` uses 25-second heartbeats. It reconnects when service resumes after a restart. See the [HTTP route inventory](reference/routes.md).
 
-3. **Integrity verification, real-time notifications & route catalog:**
-   - `/admin/respaldos` executes `GET /api/v1/admin/integrity`, running SQLite `foreign_key_check` plus ledger reconciliation comparing `inventory.on_hand` vs. `inventory_movements`, `inventory.reserved` vs. active orders, and `cash_sessions` vs. `cash_movements`.
-   - `GET /api/v1/admin/orders/events` streams authenticated `sales`-scoped order notifications over Server-Sent Events (`text/event-stream`) with 25 s heartbeats and graceful socket teardown during server shutdown or backup restore.
-   - Browse the complete auto-generated inventory of all 120 API endpoints in [docs/reference/routes.md](reference/routes.md).
+## Upgrading and recovering a branch installation
+
+The [upgrade and recovery procedure](guides/maintenance-and-recovery.md) includes the write cutoff, migration command, checks for Principal, rollback to a compatible release, and a worked restore configuration for the transfer client.

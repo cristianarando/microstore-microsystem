@@ -5,6 +5,8 @@ This directory contains the system's core engineering documentation. It is struc
 > [!NOTE]
 > The end-user storefront, POS, and admin web interface are localized in **Spanish (`es-BO`)**, whereas all engineering documentation, code internals, schemas, and architecture references are authored in **English**.
 
+For installation, onboarding, daily operations and recovery, use the [field guides](guides/README.md). They are included in the runtime ZIP.
+
 ## Documentation index
 
 | Document | Focus | Mermaid Diagrams |
@@ -14,8 +16,8 @@ This directory contains the system's core engineering documentation. It is struc
 | [03 — C4 Architecture & Modules](03-c4-architecture.md) | C1–C4 architecture views, vertical slices, and atomic idempotency design | `flowchart TD`, `sequenceDiagram` |
 | [04 — Data Model & Invariants](04-data-model.md) | Domain ER diagrams, append-only SQLite triggers, optimistic locks, and migrations | `erDiagram` |
 | [05 — Security & Operations](05-security-and-operations.md) | Auth, MFA, recovery links, AES-256-GCM backups, env vars, and operations | `flowchart LR`, `sequenceDiagram` |
-| [Generated HTTP Route Inventory](reference/routes.md) | Auto-generated inventory of all 120 HTTP handlers linked to exact source lines | — |
-| [Generated Schema Dictionary](reference/schema.md) | Columns, foreign keys, indexes, and triggers across all 38 SQLite tables | — |
+| [Generated HTTP Route Inventory](reference/routes.md) | Auto-generated inventory of HTTP handlers linked to exact source lines | — |
+| [Generated Schema Dictionary](reference/schema.md) | Columns, foreign keys, indexes, and triggers across the application tables | — |
 
 ---
 
@@ -59,6 +61,6 @@ flowchart LR
 ### Adding or removing a frontend feature slice
 
 1. Create `src/client/features/<domain>/` containing cohesive screen/panel components and export its public surface through `index.ts`.
-2. Consume only [`src/client/core/`](../src/client/core/api.ts) (`api`, `command`, `money`, `date`, `useData`, `useApp`) and [`src/client/components/`](../src/client/components/index.ts). Avoid cross-importing internal helpers between sibling features; promote genuinely cross-cutting primitives into `components/`.
+2. Consume only [`src/client/core/`](../src/client/core/api.ts) (`api`, `command`, `money`, `date`, `useData`, `useApp`) and [`src/client/components/`](../src/client/components/index.ts). Avoid cross-importing internal helpers between sibling features; put shared UI primitives in `components/`. Both sales channels use the cart and retained checkout logic in `features/checkout/`.
 3. Mount the route in [`src/client/routes.tsx`](../src/client/routes.tsx) and add its navigation/breadcrumb entry in [`src/client/features/shell/navigation.ts`](../src/client/features/shell/navigation.ts).
 4. To **disable or remove** a capability cleanly, remove its `<Route>` and navigation entry (plus its `app.route(...)` mount in `src/server/modules/index.ts`) without impacting unrelated modules.

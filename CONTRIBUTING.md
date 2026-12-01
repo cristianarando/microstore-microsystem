@@ -12,7 +12,7 @@ Never commit actual credentials, `.env`, local database/bucket state, generated 
 
 Run checks appropriate to the change. Relevant commands are `pnpm check`, `pnpm test`, `pnpm test:e2e`, `pnpm build`, `node scripts/verify-artifact.mjs` and `pnpm docs:check`. A documentation-only change does not need an unrelated repeat of all financial browser transactions. Regenerate `pnpm docs:reference` when routes or migrations change, then review the generated diff.
 
-For a user-visible change, update the relevant guide/API contract and changelog. Preserve evidence timestamps: do not relabel an old report as a new test run. Browser checks use disposable isolated fixtures and must not mutate merchant production records.
+For a user-visible change, update the relevant [operator or user guide](docs/guides/README.md), API contract and changelog. Preserve evidence timestamps: do not relabel an old report as a new test run. Browser checks use disposable isolated fixtures and must not mutate merchant production records.
 
 ## Review notes
 

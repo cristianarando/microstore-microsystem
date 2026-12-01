@@ -1,6 +1,6 @@
 # 01 — Requirements & RBAC Matrix
 
-Microstore supports end-to-end retail operations for a single Bolivian store in a **self-hosted single-tenant** deployment, covering a public online catalog with WhatsApp handoff, in-person POS, stock & purchase management, daily cash drawers, operating expenses, reporting, and encrypted backups.
+Microstore supports end-to-end retail operations for a Bolivian business with one or more branches in a **self-hosted single-tenant** deployment, covering a public online catalog with WhatsApp handoff, in-person POS, stock & purchase management, daily cash drawers, operating expenses, reporting, and encrypted backups.
 
 ## 1. Functional Requirements (FR)
 
@@ -11,7 +11,7 @@ Microstore supports end-to-end retail operations for a single Bolivian store in 
 | **FR-03** | Order tracking & WhatsApp | Issue an unguessable tracking link (`/pedido/:token`) backed by hashed tokens, displaying live order status, itemized breakdown, subtotal, delivery zone/fee, manual merchant QR when applicable, and direct WhatsApp contact URL. |
 | **FR-04** | Online order workflow | Manage order state transitions (`PENDING_CONFIRMATION` -> `CONFIRMED` -> `READY` -> `OUT_FOR_DELIVERY` -> `FULFILLED` or `CANCELLED`), reserving inventory on acceptance, releasing reservations on cancellation, and streaming real-time order alerts over SSE (`GET /api/v1/admin/orders/events`). |
 | **FR-05** | Point of Sale (POS) | Process walk-in sales from an active cash session with instant search by name/SKU/barcode, cash/QR/transfer payment, change calculation, authorized discounts, offline-tolerant IndexedDB checkout recovery, and printable non-fiscal receipts. |
-| **FR-06** | Inventory & purchases | Track physical (`on_hand`) and `reserved` stock per variant, create supplier purchase orders, receive partial or complete deliveries with weighted unit-cost updates, and cancel unreceived quantities cleanly. |
+| **FR-06** | Inventory & purchases | Track physical (`on_hand`) and `reserved` stock per branch and variant, create supplier purchase orders, receive partial or complete deliveries with weighted unit-cost updates, and cancel unreceived quantities cleanly. |
 | **FR-07** | Cash & expenses | Open per-cashier cash sessions, record inflows/outflows across sales, cash expenses, refunds, and manual drawer adjustments, and enforce closing cash counts (requiring a reason of >= 3 characters whenever a discrepancy exists). |
 | **FR-08** | Returns & refunds | Record item-level returns against fulfilled orders (with optional restocking for sellable units) and manually record monetary refunds with optional reference numbers and notes. |
 | **FR-09** | Reporting & exports | Compute net period metrics (net sales, net collections, estimated gross margin, expenses, daily trend, top products, low stock) in `America/La_Paz` timezone, and export domain datasets in JSON and CSV formats. |
@@ -48,3 +48,9 @@ Defined in [`src/shared/permissions.ts`](../src/shared/permissions.ts) and enfor
 | **Inventory & supply** | `inventory` | Yes | Yes | Yes | No | Inventory adjustments, Purchase orders, Suppliers (edit, status, delete unused), Product creation/editing |
 | **Finance & ops** | `finance` | Yes | Yes | No | No | Executive dashboard, Expenses, Reports, Returns/Refunds, POS discounts, Customer delete (zero orders), Team/Settings read |
 | **Owner exclusive** | `owner` | Yes | No | No | No | Store settings/images/zones edits, staff creation/editing/passwords/status/deletion, recovery links, Audit log, Backups, JSON/CSV exports |
+
+## Catalog interchange and operating profiles
+
+Owners can export the editable catalog for the selected branch from Products. The Spanish template uses BOB for price and average cost and whole units for opening stock and minimum stock. The reporting export retains integer cents. The import wizard recognizes both formats and legacy option columns, and requests a unit for ambiguous headers. Each batch supports up to 500 variant rows. Create mode can group variants. SKU update mode changes price and minimum only. Blank cells preserve existing values and a literal zero sets the value to zero. A repeated commit with the same idempotency key replays the original result.
+
+The public catalog combines offers from active branches. A buyer chooses a pickup branch if there are multiple options. Delivery resolves the branch from the zone. Quotes and reservations validate a single branch. Hiding the catalog also pauses new quotes and orders, including open carts and old product links. The owner sees this effect before saving. A visible catalog can operate with checkout disabled. Existing requests, including unconfirmed ones, retain tracking and can still be processed. The POS has its own switch. Store owners can start from editable catalog, online, register or combined settings.

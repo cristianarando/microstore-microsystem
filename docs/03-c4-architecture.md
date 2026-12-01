@@ -87,9 +87,11 @@ flowchart TD
   Modules --> Core
 ```
 
+Order queries, transitions, payments, returns and refunds each have a route module. Inventory separates product counting rules, physical counts and transfers. The backup routes share download handlers with the operations client, while snapshot compatibility and restore steps live in the operations domain. The browser and server use the same cumulative rounding rule for partial returns in [shared/returns.ts](../src/shared/returns.ts).
+
 ### 3.2 Frontend (`src/client/`)
 
-The React client separates infrastructure (`core/`) and shared UI primitives (`components/`) from **17 domain feature directories** under `src/client/features/`, connected via [`src/client/routes.tsx`](../src/client/routes.tsx):
+The React client separates infrastructure (`core/`) and shared UI primitives (`components/`) from domain features under `src/client/features/`, connected via [`src/client/routes.tsx`](../src/client/routes.tsx):
 
 ```mermaid
 flowchart TD
@@ -110,6 +112,9 @@ flowchart TD
   Routes --> Shell
   Routes --> SF
   Shell --> Features
+  Checkout["features/checkout (cart, quantity controls, saved baskets, retry state)"]
+  SF --> Checkout
+  F3 --> Checkout
   SF --> UI
   Features --> UI
 ```

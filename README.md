@@ -5,11 +5,17 @@
 ![SQLite WAL](https://img.shields.io/badge/Storage-SQLite%20WAL-171717)
 ![pnpm 12](https://img.shields.io/badge/pnpm-12-171717)
 
-Self-hosted single-store retail platform built for Bolivia (`BOB` / `America/La_Paz`): public storefront catalog with WhatsApp handoff, live Server-Sent Events (SSE) order notifications, in-person Point of Sale (POS), inventory and purchasing with weighted average cost, cash drawer accounting, and AES-256-GCM encrypted backups — all running inside a single Node.js process backed by SQLite WAL.
+Self-hosted, single-business retail platform with one or more branches built for Bolivia (`BOB` / `America/La_Paz`): public storefront catalog with WhatsApp handoff, live Server-Sent Events (SSE) order notifications, in-person Point of Sale (POS), inventory and purchasing with weighted average cost, cash drawer accounting, and AES-256-GCM encrypted backups — all running inside a single Node.js process backed by SQLite WAL.
 
 > **Localization design:** The customer storefront, POS, and admin backoffice are localized in **Bolivian Spanish (`es-BO`)**, whereas source code, schemas, tests, and engineering documentation are authored in **English**.
 
 ---
+
+Version 1.1 adds branch-specific stock and order fulfillment, editable sales channels, optional product counting, CSV catalog exchange, mixed tenders, held tickets, physical counts and stock transfers. Existing installations migrate to **Principal**. The owner manages branches and sales channels under *Configuración*, assigns employee access under *Equipo*, and selects the operating branch in the administration header. [Upgrade and recovery](docs/guides/maintenance-and-recovery.md)
+
+## Install and operate a store
+
+Start with the [field guides](docs/guides/README.md) for installation from the release ZIP, business onboarding, day-to-day operations and recovery. They also ship inside the distribution.
 
 ## Product Tour
 
@@ -46,10 +52,10 @@ Self-hosted single-store retail platform built for Bolivia (`BOB` / `America/La_
 
 - **Single-Process Modular Monolith:** Zero external cache, message broker, or database services required. Backed by Node.js `>= 24.10` (`node:sqlite` in WAL mode + local object storage in `DATA_DIR`) and bundled via Vite + esbuild.
 - **Strict Vertical Slices:**
-  - `src/server/`: Cross-cutting core (`core/`) + **13 vertical domain modules** (`modules/`) exposing **120 concrete HTTP handlers**, mounted centrally in [`src/server/modules/index.ts`](src/server/modules/index.ts).
-  - `src/client/`: Shared core (`core/`) + UI primitives (`components/`) + **17 feature slices** (`features/`) routed through [`src/client/routes.tsx`](src/client/routes.tsx).
+  - `src/server/`: Cross-cutting core (`core/`) + **13 vertical domain modules** (`modules/`) exposing **134 concrete HTTP handlers**, mounted centrally in [`src/server/modules/index.ts`](src/server/modules/index.ts).
+  - `src/client/`: Shared core (`core/`) + UI primitives (`components/`) + feature slices (`features/`) routed through [`src/client/routes.tsx`](src/client/routes.tsx).
   - `src/shared/`: Pure domain validators shared by browser and server (BOB integer cent calculations, search folding, Bolivian `+591` phone normalization, order state transitions, permissions, and audit labels).
-  - `src/runtime/` & `drizzle/`: Local SQLite/object-store adapters, SSE shutdown cleanup, and **9 SHA-256 verified SQL migrations** (`drizzle/0000`–`drizzle/0008`, 38 application tables).
+  - `src/runtime/` & `drizzle/`: Local SQLite/object-store adapters, SSE shutdown cleanup, and **checksum-verified SQL migrations** (see the [schema reference](docs/reference/schema.md)).
 - **Integer Cents & Optimistic Concurrency:** Monetary math avoids floating point completely; critical mutations run inside `BEGIN IMMEDIATE` transactions with `transaction_guards` checks and `Idempotency-Key` replay protection.
 
 ---
@@ -103,12 +109,7 @@ DATA_DIR=./demo-data pnpm start
 
 ### Multi-Store Self-Hosting
 
-Microstore enforces **strict physical isolation** (one SQLite database + object directory per store). To host a second shop on the same server, deploy from the same codebase with an independent environment configuration (`DATA_DIR`, `PORT`, `PUBLIC_ORIGIN`, `INSTALLATION_ID`, and secrets):
-
-```sh
-DATA_DIR=/srv/store-south PORT=3001 PUBLIC_ORIGIN=https://south.example.com pnpm start
-DATA_DIR=/srv/store-north PORT=3002 PUBLIC_ORIGIN=https://north.example.com pnpm start
-```
+Each independent business uses its own configuration, data directory, origin, port, installation ID and generated keys. Locations belonging to the same merchant share one installation and use its branch settings. Follow the [installation guide](docs/guides/installation.md) and [new business implementation guide](docs/guides/new-business.md).
 
 ---
 
@@ -118,10 +119,10 @@ DATA_DIR=/srv/store-north PORT=3002 PUBLIC_ORIGIN=https://north.example.com pnpm
 | --- | --- |
 | `pnpm dev` | Start Vite dev server and Hono API locally |
 | `pnpm check` | Type-check all source and test files (`tsc --noEmit`) |
-| `pnpm test` | Run Vitest unit and integration suites (96 tests across 8 files) |
+| `pnpm test` | Run the Vitest unit and integration suites |
 | `pnpm build` | Build React client bundle, service worker cache manifest, and Node server (`dist/`) |
 | `pnpm verify:artifact` | Smoke-test compiled server, SQLite migrations, assets, and offline shell over HTTP |
-| `pnpm test:e2e` | Build and run Playwright E2E + `@axe-core/playwright` WCAG suites (38 tests) |
+| `pnpm test:e2e` | Build and run the Playwright browser journeys and `@axe-core/playwright` accessibility checks |
 | `pnpm db:migrate` | Apply pending SQL migrations via compiled `dist/server/index.js` |
 | `pnpm db:seed` | Populate isolated `./demo-data` sample store |
 | `pnpm docs:reference` | Regenerate `docs/reference/routes.*` and `docs/reference/schema.*` |
@@ -139,4 +140,4 @@ Comprehensive architecture handbooks and auto-generated references live under [`
 3. [C4 Architecture & Modular Vertical Slices](docs/03-c4-architecture.md)
 4. [Data Model, ER Diagrams & SQLite Invariants](docs/04-data-model.md)
 5. [Security, Encrypted Backups & Operations](docs/05-security-and-operations.md)
-6. [Generated HTTP Route Inventory (120 Handlers)](docs/reference/routes.md) & [Schema Dictionary (38 Tables, 9 Migrations)](docs/reference/schema.md)
+6. [Generated HTTP Route Inventory (134 Handlers)](docs/reference/routes.md) & [Schema Dictionary (45 Tables, 11 Migrations)](docs/reference/schema.md)
