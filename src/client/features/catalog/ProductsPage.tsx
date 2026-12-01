@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Download, Pencil, Plus } from "lucide-react";
 import { foldSearch, matchesVariant } from "../../../shared/product-search";
-import { command } from "../../core/api";
+import { branchUrl, command } from "../../core/api";
 import { money } from "../../core/format";
 import { can, useApp } from "../../core/context";
 import { useAction, useData } from "../../core/hooks";
@@ -44,6 +44,15 @@ export function ProductsPage() {
         actions={
           can(user, "finance") && (
             <>
+              {can(user, "owner") && (
+                <a
+                  className="button secondary"
+                  href={branchUrl("/api/v1/admin/exports/catalog?format=csv")}
+                  download
+                >
+                  Exportar catálogo CSV
+                </a>
+              )}
               <Button variant="secondary" onClick={() => setModal("import")}>
                 <Download size={16} />
                 Importar CSV
@@ -66,13 +75,14 @@ export function ProductsPage() {
             </div>
             <div>
               <span>Productos archivados</span>
-              <strong>
-                {new Set(data?.map((p) => p.product_id)).size}
-              </strong>
+              <strong>{new Set(data?.map((p) => p.product_id)).size}</strong>
             </div>
             <div>
               <span>Stock retenido</span>
-              <strong>{data?.reduce((s, p) => s + p.on_hand, 0) ?? 0}</strong>
+              <strong>
+                {data?.reduce((s, p) => s + (p.counted ? p.on_hand : 0), 0) ??
+                  0}
+              </strong>
             </div>
           </>
         ) : (
@@ -90,8 +100,13 @@ export function ProductsPage() {
             <div>
               <span>Con stock bajo</span>
               <strong>
-                {data?.filter((p) => p.active && p.available <= p.minimum)
-                  .length ?? 0}
+                {data?.filter(
+                  (p) =>
+                    p.active &&
+                    p.counted &&
+                    p.offered &&
+                    p.on_hand - p.reserved <= p.minimum,
+                ).length ?? 0}
               </strong>
             </div>
           </>
@@ -161,7 +176,11 @@ export function ProductsPage() {
                       "stock-number " + (p.available <= p.minimum ? "low" : "")
                     }
                   >
-                    {p.available} <small>unid.</small>
+                    {p.counted
+                      ? p.available + " unid."
+                      : p.available
+                        ? "Sin conteo"
+                        : "Agotado"}
                   </span>
                 </td>
                 <td className="numeric">{money(p.price)}</td>
@@ -200,7 +219,9 @@ export function ProductsPage() {
                     ) : (
                       <Button
                         variant="ghost compact"
-                        onClick={() => setModal({ editProductId: p.product_id })}
+                        onClick={() =>
+                          setModal({ editProductId: p.product_id })
+                        }
                       >
                         <Pencil size={15} />
                         Editar

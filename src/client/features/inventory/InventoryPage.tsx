@@ -1,9 +1,16 @@
+import { useAction } from "../../core/hooks";
+import { BranchStockPanel } from "./BranchStockPanel";
 import { useState } from "react";
 import { foldSearch, matchesVariant } from "../../../shared/product-search";
 import { ApiError, command } from "../../core/api";
 import { date, labels, money } from "../../core/format";
 import { useApp } from "../../core/context";
-import { fstr, useData, useDebouncedValue, usePagedData } from "../../core/hooks";
+import {
+  fstr,
+  useData,
+  useDebouncedValue,
+  usePagedData,
+} from "../../core/hooks";
 import {
   Button,
   DataTable,
@@ -44,24 +51,27 @@ export function InventoryPage() {
     ),
     [opened, setSelected] = useState<any>(null),
     [delta, setDelta] = useState("");
+  const availability = useAction();
   const words = foldSearch(search.trim()).split(/\s+/);
   const balances = products?.filter((p) => matchesVariant(words, p)) ?? [];
   const ledger = movements?.filter((m) => matchesVariant(words, m)) ?? [];
   const currentSelection = opened && products?.find((p) => p.id === opened.id);
   const selected = currentSelection ?? opened;
+  const freeUnits = selected ? selected.on_hand - selected.reserved : 0;
   const change = Number(delta);
   const validChange =
     !!currentSelection &&
     Number.isSafeInteger(change) &&
     change !== 0 &&
     Math.abs(change) <= 100000 &&
-    selected.available + change >= 0;
+    freeUnits + change >= 0;
   return (
     <>
       <PageHeading
         title="Inventario"
         description="Cada unidad tiene una historia. Consulta existencias y movimientos."
       />
+      {tab === "balances" && <BranchStockPanel products={products ?? []} />}
       <div className="tabs">
         <button
           className={tab === "balances" ? "active" : ""}
@@ -76,7 +86,7 @@ export function InventoryPage() {
           Kardex de movimientos
         </button>
       </div>
-      <ErrorBox message={error || movementError} />
+      <ErrorBox message={availability.error || error || movementError} />
       <div className="panel">
         <div className="table-toolbar">
           <SearchBox
@@ -88,7 +98,7 @@ export function InventoryPage() {
         </div>
         {loading || movementLoading ? (
           <Loading />
-        ) : error || movementError ? null : !(
+        ) : availability.error || error || movementError ? null : !(
             tab === "balances" ? balances : ledger
           ).length ? (
           <Empty
@@ -127,24 +137,69 @@ export function InventoryPage() {
                 <td data-label="SKU" className="mono">
                   {p.sku}
                 </td>
-                <td data-label="Físico">{p.on_hand}</td>
+                <td data-label="Físico">
+                  {p.counted ? p.on_hand : "Último saldo: " + p.on_hand}
+                </td>
                 <td data-label="Reservado">{p.reserved}</td>
                 <td data-label="Disponible">
                   <span
                     className={
-                      p.available <= p.minimum
+                      p.counted && p.on_hand - p.reserved <= p.minimum
                         ? "low stock-number"
                         : "stock-number"
                     }
                   >
-                    {p.available}
+                    {p.counted
+                      ? p.on_hand - p.reserved
+                      : p.available
+                        ? "Sin conteo"
+                        : "Agotado"}
                   </span>
                 </td>
                 <td data-label="Costo medio">
                   {p.avg_cost === null ? "Sin determinar" : money(p.avg_cost)}
                 </td>
                 <td>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!p.offered}
+                      onChange={() =>
+                        availability.run(() =>
+                          command(
+                            "/admin/inventory/" + p.id + "/availability",
+                            {
+                              offered: !p.offered,
+                              available_today: !!p.available_today,
+                            },
+                            "PATCH",
+                          ),
+                        )
+                      }
+                    />
+                    Ofrecer en esta sucursal
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!p.available_today}
+                      onChange={() =>
+                        availability.run(() =>
+                          command(
+                            "/admin/inventory/" + p.id + "/availability",
+                            {
+                              offered: !!p.offered,
+                              available_today: !p.available_today,
+                            },
+                            "PATCH",
+                          ),
+                        )
+                      }
+                    />
+                    Agotado hasta que lo habilites
+                  </label>
                   <Button
+                    disabled={!p.counted}
                     variant="secondary compact"
                     onClick={() => {
                       setDelta("");
@@ -209,7 +264,7 @@ export function InventoryPage() {
         >
           <p className="info-note">
             {selected.sku} · {selected.attributes}. Físico: {selected.on_hand} ·
-            Reservado: {selected.reserved} · Disponible: {selected.available}.
+            Reservado: {selected.reserved} · Disponible: {freeUnits}.
           </p>
           <Form
             submit="Registrar ajuste"
@@ -252,7 +307,7 @@ export function InventoryPage() {
                 type="number"
                 name="delta"
                 step="1"
-                min={-Math.min(100000, selected.available)}
+                min={-Math.min(100000, freeUnits)}
                 max={100000}
                 value={delta}
                 onChange={(e) => setDelta(e.target.value)}
@@ -263,8 +318,8 @@ export function InventoryPage() {
               <p role="status" className="info-note">
                 {validChange
                   ? "Disponible después del ajuste: " +
-                    (selected.available + change)
-                  : change < -selected.available
+                    (freeUnits + change)
+                  : change < -freeUnits
                     ? "El retiro supera las unidades disponibles. Las unidades reservadas deben conservarse."
                     : "Ingresa una variación entera distinta de cero, hasta 100.000 unidades."}
               </p>

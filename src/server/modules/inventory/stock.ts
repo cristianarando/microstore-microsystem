@@ -23,7 +23,7 @@ inventoryStockRoutes.get("/inventory/movements", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT m.*,v.sku,v.attributes,v.barcode,p.name,u.name AS actor FROM inventory_movements m JOIN variants v ON v.id=m.variant_id JOIN products p ON p.id=v.product_id LEFT JOIN users u ON u.id=m.actor_id${where} ORDER BY m.created_at DESC LIMIT 500`,
+      `SELECT m.*,v.sku,v.attributes,v.barcode,p.name,u.name AS actor FROM branch_inventory_movements m JOIN variants v ON v.id=m.variant_id JOIN products p ON p.id=v.product_id LEFT JOIN users u ON u.id=m.actor_id${where} ORDER BY m.created_at DESC LIMIT 500`,
       ...words,
     ),
   );
@@ -55,14 +55,16 @@ inventoryStockRoutes.post("/inventory/adjustments", async (c) => {
   const stmts = [
     guard(
       db,
-      "EXISTS(SELECT 1 FROM inventory WHERE variant_id=? AND (? IS NULL OR (on_hand=? AND reserved=?)))",
+      "EXISTS(SELECT 1 FROM branch_inventory WHERE variant_id=? AND counted=1 AND (? IS NULL OR (on_hand=? AND reserved=?)))",
       body.variant_id,
       body.expected?.on_hand ?? null,
       body.expected?.on_hand ?? null,
       body.expected?.reserved ?? null,
     ),
     db
-      .prepare("UPDATE inventory SET on_hand=on_hand+? WHERE variant_id=?")
+      .prepare(
+        "UPDATE inventory SET on_hand=on_hand+? WHERE variant_id=? AND branch_id=active_branch()",
+      )
       .bind(body.delta, body.variant_id),
     movement(
       db,

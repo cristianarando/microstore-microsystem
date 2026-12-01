@@ -10,7 +10,7 @@ import {
   publicProductRoutes,
 } from "./catalog";
 import { mediaRoutes } from "./media";
-import { inventoryStockRoutes, purchaseRoutes } from "./inventory";
+import { countingRoutes, inventoryStockRoutes, purchaseRoutes, stockCountRoutes, transferRoutes } from "./inventory";
 import {
   adminOrderRoutes,
   orderEventRoutes,
@@ -50,6 +50,9 @@ export function registerModules(app: Hono<AppEnv>) {
 
   // Admin domain APIs (/api/v1/admin/*)
   app.route("/api/v1/admin", branchRoutes);
+  app.route("/api/v1/admin", countingRoutes);
+  app.route("/api/v1/admin", stockCountRoutes);
+  app.route("/api/v1/admin", transferRoutes);
   app.route("/api/v1/admin", categoryRoutes);
   app.route("/api/v1/admin", productQueryRoutes);
   app.route("/api/v1/admin", productRoutes);

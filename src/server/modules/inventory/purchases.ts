@@ -12,7 +12,7 @@ purchaseRoutes.get("/suppliers", async (c) => {
   return c.json(
     await rows(
       c.env.DB,
-      "SELECT s.*,(SELECT COUNT(*) FROM purchases p WHERE p.supplier_id=s.id) AS purchase_count FROM suppliers s ORDER BY s.active DESC, s.name ASC",
+      "SELECT s.*,(SELECT COUNT(*) FROM branch_purchases p WHERE p.supplier_id=s.id) AS purchase_count FROM suppliers s ORDER BY s.active DESC, s.name ASC",
     ),
   );
 });
@@ -122,7 +122,13 @@ purchaseRoutes.delete("/suppliers/:id", async (c) => {
     db = c.env.DB;
   if (!(await one(db, "SELECT id FROM suppliers WHERE id=?", id)))
     throw new Problem(404, "NOT_FOUND", "Proveedor no encontrado.");
-  if (await one(db, "SELECT id FROM purchases WHERE supplier_id=? LIMIT 1", id))
+  if (
+    await one(
+      db,
+      "SELECT id FROM branch_purchases WHERE supplier_id=? LIMIT 1",
+      id,
+    )
+  )
     throw new Problem(
       409,
       "SUPPLIER_HAS_PURCHASES",
@@ -138,7 +144,7 @@ purchaseRoutes.delete("/suppliers/:id", async (c) => {
       [
         guard(
           db,
-          "EXISTS(SELECT 1 FROM suppliers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM purchases WHERE supplier_id=?)",
+          "EXISTS(SELECT 1 FROM suppliers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM branch_purchases WHERE supplier_id=?)",
           id,
           id,
         ),
@@ -156,7 +162,7 @@ purchaseRoutes.get("/purchases", async (c) => {
   const purchases = await pageRows(
     c,
     c.env.DB,
-    "SELECT p.*,s.name AS supplier FROM purchases p JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.created_at DESC LIMIT 200",
+    "SELECT p.*,s.name AS supplier FROM branch_purchases p JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.created_at DESC LIMIT 200",
   );
   const items: Record<string, any>[] = [];
   for (let offset = 0; offset < purchases.length; offset += 50) {
@@ -164,7 +170,7 @@ purchaseRoutes.get("/purchases", async (c) => {
     items.push(
       ...(await rows(
         c.env.DB,
-        `SELECT pi.*,v.sku,pr.name FROM purchase_items pi JOIN variants v ON v.id=pi.variant_id JOIN products pr ON pr.id=v.product_id WHERE purchase_id IN (${ids.map(() => "?").join(",")})`,
+        `SELECT pi.*,v.sku,pr.name FROM branch_purchase_items pi JOIN variants v ON v.id=pi.variant_id JOIN products pr ON pr.id=v.product_id WHERE purchase_id IN (${ids.map(() => "?").join(",")})`,
         ...ids,
       )),
     );
@@ -220,10 +226,17 @@ purchaseRoutes.post("/purchases", async (c) => {
     ),
     sql(
       db,
-      "INSERT INTO purchases(id,supplier_id,created_at) VALUES(?,?,?)",
+      "INSERT INTO purchases(branch_id,id,supplier_id,created_at) VALUES(active_branch(),?,?,?)",
       id,
       body.supplier_id,
       now(),
+    ),
+    ...body.items.map((i) =>
+      guard(
+        db,
+        "EXISTS(SELECT 1 FROM branch_inventory WHERE counted=1 AND variant_id=?)",
+        i.variant_id,
+      ),
     ),
     ...body.items.map((i) =>
       sql(
@@ -270,7 +283,7 @@ purchaseRoutes.post("/purchases/:id/receive", async (c) => {
   if (cached) return c.json(cached);
   const item = await one(
     db,
-    "SELECT * FROM purchase_items WHERE id=? AND purchase_id=?",
+    "SELECT * FROM branch_purchase_items WHERE id=? AND purchase_id=?",
     body.item_id,
     id,
   );
@@ -280,7 +293,7 @@ purchaseRoutes.post("/purchases/:id/receive", async (c) => {
   const statements = [
     guard(
       db,
-      "EXISTS(SELECT 1 FROM purchases WHERE id=? AND status IN('ORDERED','PARTIALLY_RECEIVED'))",
+      "EXISTS(SELECT 1 FROM branch_purchases WHERE id=? AND status IN('ORDERED','PARTIALLY_RECEIVED'))",
       id,
     ),
     sql(
@@ -301,7 +314,7 @@ purchaseRoutes.post("/purchases/:id/receive", async (c) => {
     ),
     sql(
       db,
-      "UPDATE inventory SET avg_cost=CASE WHEN on_hand=0 THEN ? WHEN avg_cost IS NULL THEN NULL ELSE CAST(((on_hand*avg_cost+?*?)*2+on_hand+?)/(2*(on_hand+?)) AS INTEGER) END,on_hand=on_hand+? WHERE variant_id=?",
+      "UPDATE inventory SET avg_cost=CASE WHEN on_hand=0 THEN ? WHEN avg_cost IS NULL THEN NULL ELSE CAST(((on_hand*avg_cost+?*?)*2+on_hand+?)/(2*(on_hand+?)) AS INTEGER) END,on_hand=on_hand+? WHERE variant_id=? AND branch_id=active_branch()",
       body.cost,
       body.quantity,
       body.cost,
@@ -323,7 +336,7 @@ purchaseRoutes.post("/purchases/:id/receive", async (c) => {
     ),
     sql(
       db,
-      "UPDATE purchases SET status=CASE WHEN EXISTS(SELECT 1 FROM purchase_items WHERE purchase_id=? AND received<quantity) THEN 'PARTIALLY_RECEIVED' ELSE 'RECEIVED' END,version=version+1 WHERE id=?",
+      "UPDATE purchases SET status=CASE WHEN EXISTS(SELECT 1 FROM branch_purchase_items WHERE purchase_id=? AND received<quantity) THEN 'PARTIALLY_RECEIVED' ELSE 'RECEIVED' END,version=version+1 WHERE id=?",
       id,
       id,
     ),
@@ -361,7 +374,7 @@ purchaseRoutes.post("/purchases/:id/cancel-remainder", async (c) => {
       [
         guard(
           db,
-          "EXISTS(SELECT 1 FROM purchases WHERE id=? AND version=? AND status IN('ORDERED','PARTIALLY_RECEIVED'))",
+          "EXISTS(SELECT 1 FROM branch_purchases WHERE id=? AND version=? AND status IN('ORDERED','PARTIALLY_RECEIVED'))",
           id,
           body.version,
         ),

@@ -1,3 +1,4 @@
+import { CountingForm } from "./CountingForm";
 import { Archive } from "lucide-react";
 import { command } from "../../core/api";
 import { toCents } from "../../core/format";
@@ -17,7 +18,7 @@ export function ProductEditModal({
   all: any[];
   onClose: () => void;
 }) {
-  const { refresh } = useApp(),
+  const { refresh, user } = useApp(),
     { data: categories } = useData<any[]>("/admin/categories"),
     variants = all.filter((p) => p.product_id === productId),
     product = variants[0],
@@ -122,6 +123,7 @@ export function ProductEditModal({
           Publicado
         </label>
       </Form>
+      {user.role === "OWNER" && <CountingForm product={product} />}
       <VariantControls product={product} variants={variants} />
       <hr />
       <Field label="Imagen del producto">
