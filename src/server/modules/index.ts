@@ -10,14 +10,23 @@ import {
   publicProductRoutes,
 } from "./catalog";
 import { mediaRoutes } from "./media";
-import { countingRoutes, inventoryStockRoutes, purchaseRoutes, stockCountRoutes, transferRoutes } from "./inventory";
+import {
+  countingRoutes,
+  inventoryStockRoutes,
+  purchaseRoutes,
+  stockCountRoutes,
+  transferRoutes,
+} from "./inventory";
 import {
   adminOrderRoutes,
   orderEventRoutes,
   publicOrderRoutes,
   returnRoutes,
+  orderTransitionRoutes,
+  orderPaymentRoutes,
+  refundRoutes,
 } from "./orders";
-import { posRoutes } from "./pos";
+import { heldTicketRoutes, posRoutes } from "./pos";
 import { cashSessionRoutes, expenseRoutes } from "./cash";
 import { customerRoutes } from "./customers";
 import {
@@ -72,6 +81,10 @@ export function registerModules(app: Hono<AppEnv>) {
   // Mixed / top-level authenticated operational routes
   app.route("/api/v1", orderEventRoutes);
   app.route("/api/v1", adminOrderRoutes);
+  app.route("/api/v1", orderTransitionRoutes);
+  app.route("/api/v1", orderPaymentRoutes);
+  app.route("/api/v1", refundRoutes);
+  app.route("/api/v1", heldTicketRoutes);
   app.route("/api/v1", posRoutes);
   app.route("/api/v1", returnRoutes);
   app.route("/api/v1", mediaRoutes);

@@ -19,14 +19,19 @@ import { pageRows, searchWords } from "../../core/pagination";
 
 export const cashSessionRoutes = new Hono<AppEnv>();
 
+const tenderTotals = `(SELECT json_group_object(method, amount) FROM (
+  SELECT p.method, SUM(p.amount) AS amount FROM payments p
+  JOIN orders o ON o.id=p.order_id WHERE o.session_id=s.id GROUP BY p.method
+)) AS tender_totals`;
+
 cashSessionRoutes.get("/cash/current", async (c) => {
   const user = c.get("user");
   authorize(user, "sales");
   const current = await one(
     c.env.DB,
-    `SELECT s.*,u.name AS cashier,
+    `SELECT s.*,${tenderTotals},u.name AS cashier,
     s.opening+COALESCE(SUM(m.amount),0) AS current_expected
-    FROM cash_sessions s JOIN users u ON u.id=s.user_id
+    FROM branch_cash_sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN cash_movements m ON m.session_id=s.id
     WHERE s.user_id=? AND s.closed_at IS NULL GROUP BY s.id`,
     user.id,
@@ -41,7 +46,7 @@ cashSessionRoutes.get("/cash/sessions", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT s.*,u.name AS cashier,s.opening+COALESCE(SUM(m.amount),0) AS current_expected FROM cash_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN cash_movements m ON m.session_id=s.id WHERE (?=1 OR s.user_id=?) GROUP BY s.id ORDER BY opened_at DESC LIMIT 100`,
+      `SELECT s.*, ${tenderTotals},u.name AS cashier,s.opening+COALESCE(SUM(m.amount),0) AS current_expected FROM branch_cash_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN cash_movements m ON m.session_id=s.id WHERE (?=1 OR s.user_id=?) GROUP BY s.id ORDER BY opened_at DESC LIMIT 100`,
       can(user, "finance") ? 1 : 0,
       user.id,
     ),
@@ -65,7 +70,7 @@ cashSessionRoutes.get("/cash/movements", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT m.*,u.name AS actor FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id JOIN users u ON u.id=m.actor_id WHERE (?=1 OR s.user_id=?)${search} ORDER BY m.created_at DESC LIMIT 300`,
+      `SELECT m.*,u.name AS actor FROM cash_movements m JOIN branch_cash_sessions s ON s.id=m.session_id JOIN users u ON u.id=m.actor_id WHERE (?=1 OR s.user_id=?)${search} ORDER BY m.created_at DESC LIMIT 300`,
       can(user, "finance") ? 1 : 0,
       user.id,
       ...words,
@@ -90,7 +95,7 @@ cashSessionRoutes.post("/cash/sessions", async (c) => {
       [
         sql(
           c.env.DB,
-          "INSERT INTO cash_sessions(id,register_name,user_id,opening,opened_at) VALUES(?,?,?,?,?)",
+          "INSERT INTO cash_sessions(branch_id,id,register_name,user_id,opening,opened_at) VALUES(active_branch(),?,?,?,?,?)",
           id,
           body.register_name,
           user.id,
@@ -122,7 +127,7 @@ cashSessionRoutes.post("/cash/sessions/:id/close", async (c) => {
   const session = await one(
     db,
     `SELECT s.*,s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0) AS current_expected
-    FROM cash_sessions s WHERE s.id=?`,
+    FROM branch_cash_sessions s WHERE s.id=?`,
     id,
   );
   if (!session) throw new Problem(404, "NOT_FOUND", "Caja no encontrada.");
@@ -169,7 +174,7 @@ cashSessionRoutes.post("/cash/sessions/:id/close", async (c) => {
       [
         guard(
           db,
-          `EXISTS(SELECT 1 FROM cash_sessions s WHERE s.id=? AND s.closed_at IS NULL
+          `EXISTS(SELECT 1 FROM branch_cash_sessions s WHERE s.id=? AND s.closed_at IS NULL
             AND s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0)=?)`,
           id,
           session.current_expected,
@@ -223,7 +228,7 @@ cashSessionRoutes.post("/cash/movements", async (c) => {
           ? outflow.guardStatement
           : guard(
               c.env.DB,
-              "EXISTS(SELECT 1 FROM cash_sessions WHERE id=? AND user_id=? AND closed_at IS NULL)",
+              "EXISTS(SELECT 1 FROM branch_cash_sessions WHERE id=? AND user_id=? AND closed_at IS NULL)",
               sessionId,
               user.id,
             ),

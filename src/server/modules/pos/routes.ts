@@ -1,28 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { MAX_CART_LINES } from "../../../shared/cart-limits";
-import {
-  allocateDiscount,
-  authorize,
-  id as variantId,
-  pos,
-  Problem,
-  type AppEnv,
-} from "../../core/contracts";
-import {
-  atomic,
-  cashMovement,
-  guard,
-  history,
-  now,
-  one,
-  openCash,
-  replay,
-  rows,
-  saleMovement,
-  sql,
-  uid,
-} from "../../core/db";
+import { allocateDiscount, authorize, id as variantId, pos, Problem, type AppEnv } from "../../core/contracts";
+import { atomic, cashMovement, guard, history, now, one, openCash, replay, rows, saleMovement, sql, uid } from "../../core/db";
 import { key } from "../../core/idempotency";
 import { cartLines, explainStockConflict, orderCode } from "../orders";
 
@@ -37,11 +17,20 @@ posRoutes.post("/pos/review", async (c) => {
     .max(MAX_CART_LINES)
     .parse(await c.req.json());
   const db = c.env.DB;
+  if (
+    !(await one(db, "SELECT pos_enabled FROM store_config WHERE id=1"))
+      ?.pos_enabled
+  )
+    throw new Problem(
+      409,
+      "POS_DISABLED",
+      "El punto de venta está deshabilitado.",
+    );
   const session = await openCash(db, user.id);
   const offers = await rows(
     db,
-    `SELECT v.id,v.price,i.on_hand-i.reserved AS available
-    FROM variants v JOIN products p ON p.id=v.product_id JOIN inventory i ON i.variant_id=v.id
+    `SELECT v.id,v.price,i.available AS available
+    FROM variants v JOIN products p ON p.id=v.product_id JOIN branch_inventory i ON i.variant_id=v.id
     WHERE v.active=1 AND p.archived=0 AND v.id IN (${ids.map(() => "?").join(",")})`,
     ...ids,
   );
@@ -67,7 +56,23 @@ posRoutes.post("/pos/checkout", async (c) => {
     scope = "pos:" + user.id,
     db = c.env.DB;
   const cached = await replay(db, scope, operation, body);
-  if (cached) return c.json(cached);
+  if (cached) {
+    if (
+      !(await one(
+        db,
+        "SELECT id FROM orders o WHERE id=? AND (?='OWNER' OR EXISTS(SELECT 1 FROM staff_branches WHERE branch_id=o.branch_id AND user_id=?))",
+        cached.id,
+        user.role,
+        user.id,
+      ))
+    )
+      throw new Problem(
+        409,
+        "CHECKOUT_BRANCH",
+        "Verifica el cobro en la sucursal original.",
+      );
+    return c.json(cached);
+  }
   const session = await openCash(db, user.id);
   if (body.session_id && body.session_id !== session.id)
     throw new Problem(
@@ -94,50 +99,73 @@ posRoutes.post("/pos/checkout", async (c) => {
     lines.map((l) => l.price * l.quantity),
     body.discount,
   );
-  if (body.method === "CASH" && (body.received ?? 0) < total)
+  const payments = body.payments ?? [
+    {
+      method: body.method,
+      amount: total,
+      reference: body.reference,
+      verified: body.verified,
+    },
+  ];
+  if (
+    new Set(payments.map((p) => p.method)).size !== payments.length ||
+    payments.reduce((sum, p) => sum + p.amount, 0) !== total
+  )
+    throw new Problem(
+      422,
+      "PAYMENT_TOTAL",
+      "Los importes por medio deben sumar el total.",
+    );
+  const cash = payments.find((p) => p.method === "CASH");
+  if (cash && (body.received ?? 0) < cash.amount)
     throw new Problem(
       422,
       "INSUFFICIENT_CASH",
-      "El efectivo recibido no cubre el total.",
+      "El efectivo recibido no cubre la parte en efectivo.",
     );
-  if (body.method !== "CASH" && !body.verified)
+  const config = await one(db, "SELECT * FROM store_config WHERE id=1");
+  if (!config?.pos_enabled)
     throw new Problem(
-      422,
-      "MANUAL_VERIFICATION_REQUIRED",
-      "Verifica el abono en tu banca y confirma que recibiste el pago.",
+      409,
+      "POS_DISABLED",
+      "El punto de venta está deshabilitado.",
     );
-  const paymentFlag = {
+  const flags = {
     CASH: "payment_cash",
     BANK_QR: "payment_qr",
     BANK_TRANSFER: "payment_transfer",
-  }[body.method];
-  const paymentConfig = await one(
-    db,
-    `SELECT ${paymentFlag} AS enabled FROM store_config WHERE id=1`,
-  );
-  if (!paymentConfig?.enabled)
-    throw new Problem(
-      409,
-      "PAYMENT_DISABLED",
-      "Este medio de pago está deshabilitado.",
-    );
+  } as const;
+  for (const p of payments) {
+    if (!config[flags[p.method]])
+      throw new Problem(
+        409,
+        "PAYMENT_DISABLED",
+        "Este medio de pago está deshabilitado.",
+      );
+    if (p.method !== "CASH" && !p.verified)
+      throw new Problem(
+        422,
+        "MANUAL_VERIFICATION_REQUIRED",
+        "Verifica manualmente el abono bancario.",
+      );
+  }
   const id = uid(),
     code = orderCode(),
     time = now();
   const statements = [
     guard(
       db,
-      `EXISTS(SELECT 1 FROM store_config WHERE id=1 AND ${paymentFlag}=1 AND maintenance_mode=0)`,
+      `EXISTS(SELECT 1 FROM store_config WHERE id=1 AND pos_enabled=1 AND ${payments.map((p) => flags[p.method] + "=1").join(" AND ")} AND maintenance_mode=0)`,
     ),
     guard(
       db,
-      "EXISTS(SELECT 1 FROM cash_sessions WHERE id=? AND user_id=? AND closed_at IS NULL)",
+      "EXISTS(SELECT 1 FROM branch_cash_sessions WHERE id=? AND user_id=? AND closed_at IS NULL)",
       session.id,
       user.id,
     ),
     sql(
       db,
-      "INSERT INTO orders(id,code,channel,status,delivery_type,total,discount,actor_id,created_at,fulfilled_at,cash_received) VALUES(?,?,'POS','FULFILLED','PICKUP',?,?,?,?,?,?)",
+      "INSERT INTO orders(branch_id,id,code,channel,status,delivery_type,total,discount,actor_id,created_at,fulfilled_at,cash_received,session_id) VALUES(active_branch(),?,?,'POS','FULFILLED','PICKUP',?,?,?,?,?,?,?)",
       id,
       code,
       total,
@@ -145,20 +173,52 @@ posRoutes.post("/pos/checkout", async (c) => {
       user.id,
       time,
       time,
-      body.method === "CASH" ? (body.received ?? 0) : null,
+      cash ? (body.received ?? 0) : null,
+      session.id,
     ),
   ];
+  if (body.held_id)
+    statements.push(
+      guard(
+        db,
+        "EXISTS(SELECT 1 FROM held_tickets WHERE id=? AND branch_id=active_branch())",
+        body.held_id,
+      ),
+      sql(
+        db,
+        "DELETE FROM held_tickets WHERE id=? AND branch_id=active_branch()",
+        body.held_id,
+      ),
+    );
+  if (body.customer_id)
+    statements.push(
+      guard(
+        db,
+        "EXISTS(SELECT 1 FROM branch_customers WHERE id=?)",
+        body.customer_id,
+      ),
+      sql(
+        db,
+        "UPDATE orders SET customer_id=?,customer_name=(SELECT name FROM customers WHERE id=?),customer_phone=(SELECT phone FROM customers WHERE id=?) WHERE id=?",
+        body.customer_id,
+        body.customer_id,
+        body.customer_id,
+        id,
+      ),
+    );
   for (const [lineIndex, line] of lines.entries()) {
     statements.push(
       guard(
         db,
-        "EXISTS(SELECT 1 FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=? AND v.version=? AND v.active=1 AND p.archived=0)",
+        "EXISTS(SELECT 1 FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=? AND v.version=? AND v.active=1 AND p.archived=0 AND p.version=? AND EXISTS(SELECT 1 FROM branch_inventory WHERE variant_id=v.id AND available>=?))",
         line.id,
         line.version,
+        line.product_version,
+        line.quantity,
       ),
       sql(
         db,
-        "INSERT INTO order_items(id,order_id,variant_id,name,sku,attributes,quantity,unit_price,line_discount,unit_cost) SELECT ?,?,?,?,?,?,?,?,?,avg_cost FROM inventory WHERE variant_id=?",
+        "INSERT INTO order_items(id,order_id,variant_id,name,sku,attributes,quantity,unit_price,line_discount,unit_cost,counted) SELECT ?,?,?,?,?,?,?,?,?,avg_cost,counted FROM branch_inventory WHERE variant_id=?",
         uid(),
         id,
         line.id,
@@ -170,32 +230,44 @@ posRoutes.post("/pos/checkout", async (c) => {
         line.price * line.quantity - lineNets[lineIndex],
         line.id,
       ),
+    );
+    if (line.counted)
+      statements.push(
+        sql(
+          db,
+          "UPDATE inventory SET on_hand=on_hand-? WHERE variant_id=? AND branch_id=active_branch()",
+          line.quantity,
+          line.id,
+        ),
+        saleMovement(db, line.id, line.quantity, 0, id, user.id),
+      );
+  }
+  for (const p of payments)
+    statements.push(
       sql(
         db,
-        "UPDATE inventory SET on_hand=on_hand-? WHERE variant_id=?",
-        line.quantity,
-        line.id,
+        "INSERT INTO payments VALUES(?,?,?,?,?,?,?)",
+        uid(),
+        id,
+        p.method,
+        p.amount,
+        p.reference?.trim() || null,
+        user.id,
+        time,
       ),
-      saleMovement(db, line.id, line.quantity, 0, id, user.id),
     );
-  }
-  statements.push(
-    sql(
-      db,
-      "INSERT INTO payments VALUES(?,?,?,?,?,?,?)",
-      uid(),
-      id,
-      body.method,
-      total,
-      body.reference?.trim() || null,
-      user.id,
-      time,
-    ),
-    history(db, id, null, "FULFILLED", user.id),
-  );
-  if (body.method === "CASH" && total > 0)
+  statements.push(history(db, id, null, "FULFILLED", user.id));
+  if (cash && cash.amount > 0)
     statements.push(
-      cashMovement(db, session.id, total, "SALE", id, "Venta " + code, user.id),
+      cashMovement(
+        db,
+        session.id,
+        cash.amount,
+        "SALE",
+        id,
+        "Venta " + code,
+        user.id,
+      ),
     );
   return c.json(
     await atomic(
@@ -207,7 +279,10 @@ posRoutes.post("/pos/checkout", async (c) => {
         id,
         code,
         total,
-        change: body.method === "CASH" ? (body.received ?? 0) - total : 0,
+        change: cash ? (body.received ?? 0) - cash.amount : 0,
+        branch_id: session.branch_id,
+        session_id: session.id,
+        payments,
       },
       statements,
       user,

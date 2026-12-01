@@ -26,61 +26,61 @@ reportRoutes.get("/reports", async (c) => {
     db,
     `SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS sales, COALESCE(SUM(delivery_fee),0) AS delivery,
       COUNT(*) FILTER (WHERE channel='POS') AS pos_count, COALESCE(SUM(total) FILTER (WHERE channel='POS'),0) AS pos_sales
-      FROM orders WHERE status='FULFILLED' AND fulfilled_at>=? AND fulfilled_at<?`,
+      FROM branch_orders WHERE status='FULFILLED' AND fulfilled_at>=? AND fulfilled_at<?`,
     from,
     to,
   );
   const costs = await one(
     db,
-    "SELECT SUM(i.quantity*i.unit_cost) AS cogs,SUM(CASE WHEN i.unit_cost IS NULL THEN i.quantity ELSE 0 END) AS unknown_cost FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<?",
+    "SELECT SUM(i.quantity*i.unit_cost) AS cogs,SUM(CASE WHEN i.unit_cost IS NULL THEN i.quantity ELSE 0 END) AS unknown_cost FROM order_items i JOIN branch_orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<?",
     from,
     to,
   );
   const returns = await one(
     db,
-    "SELECT COALESCE(SUM(r.amount),0) AS returned,COALESCE(SUM(CASE WHEN r.restock=1 THEN r.quantity*i.unit_cost ELSE 0 END),0) AS returned_cogs,COALESCE(SUM(CASE WHEN i.unit_cost IS NULL THEN r.quantity ELSE 0 END),0) AS returned_unknown FROM returns r JOIN order_items i ON i.id=r.item_id WHERE r.created_at>=? AND r.created_at<?",
+    "SELECT COALESCE(SUM(r.amount),0) AS returned,COALESCE(SUM(CASE WHEN r.restock=1 THEN r.quantity*i.unit_cost ELSE 0 END),0) AS returned_cogs,COALESCE(SUM(CASE WHEN i.unit_cost IS NULL THEN r.quantity ELSE 0 END),0) AS returned_unknown FROM branch_returns r JOIN order_items i ON i.id=r.item_id WHERE r.created_at>=? AND r.created_at<?",
     from,
     to,
   );
   const payments = await rows(
     db,
-    "SELECT method,SUM(amount) AS amount FROM payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method",
+    "SELECT method,SUM(amount) AS amount FROM branch_payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method",
     from,
     to,
   );
   const refunds = await rows(
     db,
-    "SELECT method,SUM(amount) AS amount FROM refunds WHERE created_at>=? AND created_at<? GROUP BY method",
+    "SELECT method,SUM(amount) AS amount FROM branch_refunds WHERE created_at>=? AND created_at<? GROUP BY method",
     from,
     to,
   );
   const expenses = await one(
     db,
-    "SELECT COALESCE(SUM(amount),0) AS amount FROM expenses WHERE incurred_on>=? AND incurred_on<=?",
+    "SELECT COALESCE(SUM(amount),0) AS amount FROM branch_expenses WHERE incurred_on>=? AND incurred_on<=?",
     start,
     end,
   );
   const pending = await one(
     db,
-    "SELECT COUNT(*) AS count FROM orders WHERE status='PENDING_CONFIRMATION'",
+    "SELECT COUNT(*) AS count FROM branch_orders WHERE status='PENDING_CONFIRMATION'",
   );
   const low = await rows(
     db,
-    "SELECT v.sku,p.name,i.on_hand,i.reserved,i.on_hand-i.reserved AS available,v.minimum FROM inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.on_hand-i.reserved<=v.minimum ORDER BY available LIMIT 100",
+    "SELECT v.sku,p.name,i.on_hand,i.reserved,(i.on_hand-i.reserved) AS available,v.minimum FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum ORDER BY available LIMIT 100",
   );
   const lowCount = await one(
     db,
-    "SELECT COUNT(*) AS count FROM inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.on_hand-i.reserved<=v.minimum",
+    "SELECT COUNT(*) AS count FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum",
   );
   const trend = await rows(
     db,
-    "SELECT date(fulfilled_at,'-4 hours') AS day,SUM(total) AS amount FROM orders WHERE status='FULFILLED' AND fulfilled_at>=? AND fulfilled_at<? GROUP BY day ORDER BY day",
+    "SELECT date(fulfilled_at,'-4 hours') AS day,SUM(total) AS amount FROM branch_orders WHERE status='FULFILLED' AND fulfilled_at>=? AND fulfilled_at<? GROUP BY day ORDER BY day",
     from,
     to,
   );
   const top = await rows(
     db,
-    "SELECT i.name,i.sku,i.attributes,SUM(i.quantity-i.returned) AS units,SUM(i.quantity*i.unit_price-i.line_discount-CAST((i.quantity*i.unit_price-i.line_discount)*i.returned/i.quantity AS INTEGER)) AS amount FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<? GROUP BY i.variant_id HAVING units>0 ORDER BY units DESC LIMIT 5",
+    "SELECT i.name,i.sku,i.attributes,SUM(i.quantity-i.returned) AS units,SUM(i.quantity*i.unit_price-i.line_discount-CAST((i.quantity*i.unit_price-i.line_discount)*i.returned/i.quantity AS INTEGER)) AS amount FROM order_items i JOIN branch_orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<? GROUP BY i.variant_id HAVING units>0 ORDER BY units DESC LIMIT 5",
     from,
     to,
   );

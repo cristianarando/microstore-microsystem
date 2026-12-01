@@ -4,7 +4,8 @@ import type { Database, PreparedStatement } from "../src/runtime/contracts";
 import { encode, decode } from "fast-png";
 import { passwordHash, secondFactor } from "../src/server/modules/auth";
 import { totp, seal, unseal } from "../src/server/core/crypto";
-import { allocateDiscount, partialRefund } from "../src/server/core/contracts";
+import { allocateDiscount } from "../src/server/core/contracts";
+import { partialRefund } from "../src/shared/returns";
 import { productStatements } from "../src/server/modules/catalog";
 let store: TestStore,
   db: Database,

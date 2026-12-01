@@ -41,7 +41,7 @@ export async function explainStockConflict(
     for (const item of items) {
       const line = await one(
         db,
-        `SELECT p.name,v.attributes,i.on_hand-i.reserved AS available FROM inventory i
+        `SELECT p.name,v.attributes,i.available AS available FROM branch_inventory i
          JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE i.variant_id=?`,
         item.variant_id,
       );
@@ -72,12 +72,13 @@ export async function cartLines(
     quantity: number;
     version: number;
     product_version: number;
+    counted: number;
     avg_cost: number | null;
   }> = [];
   for (const item of items) {
     const variant = await one(
       db,
-      `SELECT v.*,p.name,p.published,p.archived,p.version AS product_version,i.on_hand,i.reserved,i.avg_cost FROM variants v JOIN products p ON p.id=v.product_id JOIN inventory i ON i.variant_id=v.id WHERE v.id=?`,
+      `SELECT v.*,p.name,p.published,p.archived,p.version AS product_version,i.available,p.counted,i.avg_cost FROM variants v JOIN products p ON p.id=v.product_id JOIN branch_inventory i ON i.variant_id=v.id WHERE v.id=?`,
       item.variant_id,
     );
     if (
@@ -97,11 +98,11 @@ export async function cartLines(
         "PRICE_CHANGED",
         "Cambió el precio de un producto. Actualiza el catálogo y revisa tu carrito.",
       );
-    if (variant.on_hand - variant.reserved < item.quantity)
+    if (variant.available < item.quantity)
       throw stockShortage(
         variant.name,
         variant.attributes,
-        variant.on_hand - variant.reserved,
+        variant.available,
         action,
       );
     lines.push({

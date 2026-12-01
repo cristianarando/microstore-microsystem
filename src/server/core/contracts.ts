@@ -35,6 +35,7 @@ export const online = z.object({
   }),
   delivery_type: z.enum(["PICKUP", "DELIVERY"]),
   zone_id: id.optional(),
+  branch_id: id.optional(),
   expected_fee: cents.optional(),
   address: z.string().max(500).default(""),
   notes: z.string().max(500).default(""),
@@ -42,7 +43,21 @@ export const online = z.object({
 export const pos = z.object({
   items: cart,
   session_id: id.optional(),
-  method,
+  held_id: id.optional(),
+  customer_id: id.optional(),
+  payments: z
+    .array(
+      z.object({
+        method,
+        amount: cents.min(1),
+        verified: z.boolean().optional(),
+        reference: z.string().trim().max(100).optional(),
+      }),
+    )
+    .min(1)
+    .max(3)
+    .optional(),
+  method: method.default("CASH"),
   received: cents.optional(),
   verified: z.boolean().default(false),
   reference: z.string().max(100).optional(),
@@ -67,6 +82,7 @@ export type Bindings = {
   AUTH_SECRET?: string;
   BACKUP_SECRET?: string;
   OPERATIONS_SECRET?: string;
+  EXTERNAL_BACKUP_DIR?: string;
   INSTALLATION_ID?: string;
 };
 export type Variables = { user: User; requestId: string };
@@ -107,16 +123,4 @@ export function allocateDiscount(prices: number[], discount: number) {
     allocated = next;
     return price - Number(share);
   });
-}
-export function partialRefund(
-  lineNet: number,
-  quantity: number,
-  alreadyReturned: number,
-  returnedNow: number,
-) {
-  return Number(
-    (BigInt(lineNet) * BigInt(alreadyReturned + returnedNow)) /
-      BigInt(quantity) -
-      (BigInt(lineNet) * BigInt(alreadyReturned)) / BigInt(quantity),
-  );
 }

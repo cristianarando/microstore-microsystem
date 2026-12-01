@@ -69,10 +69,10 @@ storefrontRoutes.get("/selection", async (c) => {
   };
   const order = featured ? ordered.newest : ordered[filters.sort];
   const eligible = `SELECT p.id AS product_id,p.name,p.description,p.category_id,p.created_at,p.image_key,c.name AS category,
-    v.id AS variant_id,v.price,i.on_hand-i.reserved AS units,
-    row_number() OVER(PARTITION BY p.id ORDER BY (i.on_hand>i.reserved) DESC,v.price,v.rowid) AS preference
+    v.id AS variant_id,v.price,i.available AS units,
+    row_number() OVER(PARTITION BY p.id ORDER BY (i.available>0) DESC,v.price,v.rowid) AS preference
     FROM products p JOIN variants v ON v.product_id=p.id
-    JOIN inventory i ON i.variant_id=v.id LEFT JOIN categories c ON c.id=p.category_id
+    JOIN catalog_availability i ON i.variant_id=v.id LEFT JOIN categories c ON c.id=p.category_id
     WHERE ${predicates.join(" AND ")}`;
   const group = `SELECT product_id,name,description,category_id,created_at,image_key,category,
     COUNT(*) AS variant_count,MAX(CASE WHEN preference=1 THEN variant_id END) AS preferred_variant,
@@ -116,7 +116,7 @@ storefrontRoutes.get("/variant-filters", async (c) => {
   const options = await rows(
     c.env.DB,
     `SELECT MIN(o.value->>'name') name,MIN(o.value->>'value') value
-    FROM products p JOIN variants v ON v.product_id=p.id LEFT JOIN categories c ON c.id=p.category_id JOIN json_each(v.options_json) o
+    FROM products p JOIN variants v ON v.product_id=p.id LEFT JOIN categories c ON c.id=p.category_id JOIN catalog_availability stock ON stock.variant_id=v.id JOIN json_each(v.options_json) o
     WHERE p.published=1 AND p.archived=0 AND v.active=1 AND (?='' OR p.category_id=?)
     ${search.clauses.length ? "AND " + search.clauses.join(" AND ") : ""}
     GROUP BY search_fold(o.value->>'name'), search_fold(o.value->>'value')
@@ -138,8 +138,8 @@ storefrontRoutes.post("/availability", async (c) => {
   return c.json(
     await rows(
       c.env.DB,
-      `SELECT v.id,v.price,i.on_hand-i.reserved AS available
-    FROM variants v JOIN products p ON p.id=v.product_id JOIN inventory i ON i.variant_id=v.id
+      `SELECT v.id,v.price,i.available AS available
+    FROM variants v JOIN products p ON p.id=v.product_id JOIN catalog_availability i ON i.variant_id=v.id
     WHERE p.published=1 AND p.archived=0 AND v.active=1 AND v.id IN (${placeholders})`,
       ...variants,
     ),
@@ -150,8 +150,8 @@ storefrontRoutes.get("/product/:id", async (c) => {
   const variants = await rows(
     c.env.DB,
     `SELECT v.id,p.id AS product_id,p.name,p.description,p.image_key,
-    v.sku,v.attributes,v.options_json,v.price,i.on_hand-i.reserved AS available FROM products p
-    JOIN variants v ON v.product_id=p.id JOIN inventory i ON i.variant_id=v.id
+    v.sku,v.attributes,v.options_json,v.price,p.counted,i.available AS available FROM products p
+    JOIN variants v ON v.product_id=p.id JOIN catalog_availability i ON i.variant_id=v.id
     WHERE p.id=? AND p.published=1 AND p.archived=0 AND v.active=1 ORDER BY v.rowid`,
     c.req.param("id"),
   );

@@ -32,7 +32,7 @@ expenseRoutes.get("/expenses", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT * FROM expenses${where} ORDER BY incurred_on DESC LIMIT 500`,
+      `SELECT * FROM branch_expenses${where} ORDER BY incurred_on DESC LIMIT 500`,
       ...words,
     ),
   );
@@ -56,7 +56,7 @@ expenseRoutes.post("/expenses", async (c) => {
   const statements = [
     sql(
       db,
-      "INSERT INTO expenses VALUES(?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO expenses VALUES(?,?,?,?,?,?,?,?,?,active_branch())",
       id,
       body.category,
       body.description,
@@ -103,10 +103,14 @@ expenseRoutes.post("/expenses/:id/settle", async (c) => {
   authorize(user, "finance");
   const db = c.env.DB,
     id = c.req.param("id"),
-    expense = await one(db, "SELECT * FROM expenses WHERE id=?", id);
+    expense = await one(db, "SELECT * FROM branch_expenses WHERE id=?", id);
   if (!expense) throw new Problem(404, "NOT_FOUND", "Gasto no encontrado.");
   const statements = [
-    guard(db, "EXISTS(SELECT 1 FROM expenses WHERE id=? AND paid=0)", id),
+    guard(
+      db,
+      "EXISTS(SELECT 1 FROM branch_expenses WHERE id=? AND paid=0)",
+      id,
+    ),
     sql(db, "UPDATE expenses SET paid=1 WHERE id=?", id),
   ];
   if (expense.method === "CASH") {

@@ -1,3 +1,3 @@
 export const settlementColumns = `COALESCE((SELECT SUM(r.amount) FROM returns r WHERE r.order_id=o.id),0) AS returned_amount,
   COALESCE((SELECT SUM(f.amount) FROM refunds f LEFT JOIN returns r ON r.id=f.return_id
-    WHERE f.order_id=o.id OR r.order_id=o.id),0) AS refunded_amount`;
+    WHERE f.order_id=o.id OR r.order_id=o.id),0) + COALESCE((SELECT SUM(x.credit) FROM exchanges x JOIN returns r ON r.id=x.return_id WHERE r.order_id=o.id),0) AS refunded_amount`;

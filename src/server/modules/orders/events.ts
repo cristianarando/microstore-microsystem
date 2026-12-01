@@ -1,9 +1,10 @@
+import { activeBranch } from "../../../runtime/branch";
 import { Hono } from "hono";
 import { authorize, type AppEnv } from "../../core/contracts";
 import { subscribeStoreEvents, type StoreEvent } from "../../core/events";
 import { can } from "../../../shared/permissions";
 import { extractSessionCookie, userForSession } from "../auth/session";
-import { hash } from "../../core/db";
+import { hash, one } from "../../core/db";
 
 export const orderEventRoutes = new Hono<AppEnv>();
 
@@ -12,6 +13,7 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 orderEventRoutes.get("/admin/orders/events", async (c) => {
   authorize(c.get("user"), "sales");
   const sessionHash = await hash(extractSessionCookie(c.req.header("cookie")) ?? "");
+  const branch = activeBranch();
   const encoder = new TextEncoder();
   let cleanup = () => {};
 
@@ -46,19 +48,44 @@ orderEventRoutes.get("/admin/orders/events", async (c) => {
       write(": connected\n\n");
 
       let delivery = Promise.resolve();
-      const writeIfAuthorized = (chunk: string) => {
+      const writeIfAuthorized = (chunk: string, orderId?: string) => {
         // Serialize checks so later events cannot overtake earlier ones.
-        delivery = delivery.then(async () => {
-          if (closed) return;
-          const user = await userForSession(c.env.DB, sessionHash);
-          if (!can(user, "sales")) return close();
-          write(chunk);
-        }).catch(close);
+        delivery = delivery
+          .then(async () => {
+            if (closed) return;
+            const user = await userForSession(c.env.DB, sessionHash);
+            if (!can(user, "sales")) return close();
+            if (
+              user?.role !== "OWNER" &&
+              !(await one(
+                c.env.DB,
+                "SELECT 1 FROM staff_branches WHERE user_id=? AND branch_id=?",
+                user?.id,
+                branch,
+              ))
+            )
+              return close();
+            if (
+              orderId &&
+              !(await one(
+                c.env.DB,
+                "SELECT 1 FROM orders WHERE id=? AND branch_id=?",
+                orderId,
+                branch,
+              ))
+            )
+              return;
+            write(chunk);
+          })
+          .catch(close);
       };
 
       unsubscribe = subscribeStoreEvents(c.env.DB, {
         send(event: StoreEvent) {
-          writeIfAuthorized(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+          writeIfAuthorized(
+            `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+            event.type === "order.created" ? event.order.id : event.orderId,
+          );
         },
         close,
       });

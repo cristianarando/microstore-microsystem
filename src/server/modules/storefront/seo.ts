@@ -36,7 +36,7 @@ async function sitemapUrls(c: any, offset = 0) {
   const origin = new URL(c.req.url).origin,
     products = await rows(
       c.env.DB,
-      "SELECT id,name FROM products WHERE published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v WHERE v.product_id=products.id AND v.active=1) ORDER BY id LIMIT 1000 OFFSET ?",
+      "SELECT id,name FROM products WHERE COALESCE((SELECT catalog_enabled FROM store_config WHERE id=1),1)=1 AND published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v JOIN catalog_availability a ON a.variant_id=v.id WHERE v.product_id=products.id AND v.active=1) ORDER BY id LIMIT 1000 OFFSET ?",
       offset,
     );
   return [
@@ -50,7 +50,7 @@ async function sitemapUrls(c: any, offset = 0) {
 seoRoutes.get("/sitemap.xml", async (c) => {
   const count = await one(
       c.env.DB,
-      "SELECT COUNT(*) AS total FROM products WHERE published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v WHERE v.product_id=products.id AND v.active=1)",
+      "SELECT COUNT(*) AS total FROM products WHERE COALESCE((SELECT catalog_enabled FROM store_config WHERE id=1),1)=1 AND published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v JOIN catalog_availability a ON a.variant_id=v.id WHERE v.product_id=products.id AND v.active=1)",
     ),
     origin = new URL(c.req.url).origin;
   c.header("Content-Type", "application/xml; charset=utf-8");
@@ -95,6 +95,7 @@ export async function renderPublicHtml(c: any, response: Response) {
   const config = await one(c.env.DB, "SELECT * FROM store_config WHERE id=1"),
     store = config?.name ?? "Microstore",
     origin = new URL(c.req.url).origin;
+  if (config?.catalog_enabled === 0) return response;
   let title = store + " · Catálogo",
     description =
       "Explora nuestros productos y coordina tu compra por WhatsApp.",
@@ -114,7 +115,7 @@ export async function renderPublicHtml(c: any, response: Response) {
     const id = slug.includes("--") ? slug.split("--").pop() : slug;
     const product = await one(
       c.env.DB,
-      "SELECT * FROM products WHERE id=? AND published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v WHERE v.product_id=products.id AND v.active=1)",
+      "SELECT * FROM products WHERE id=? AND published=1 AND archived=0 AND EXISTS(SELECT 1 FROM variants v JOIN catalog_availability a ON a.variant_id=v.id WHERE v.product_id=products.id AND v.active=1)",
       id,
     );
     if (!product) {
@@ -128,7 +129,7 @@ export async function renderPublicHtml(c: any, response: Response) {
     }
     const variants = await rows(
       c.env.DB,
-      "SELECT v.sku,v.attributes,v.price,i.on_hand-i.reserved AS available FROM variants v JOIN inventory i ON i.variant_id=v.id WHERE product_id=? AND v.active=1 ORDER BY price",
+      "SELECT v.sku,v.attributes,v.price,i.available AS available FROM variants v JOIN catalog_availability i ON i.variant_id=v.id WHERE product_id=? AND v.active=1 ORDER BY price",
       product.id,
     );
     canonical = origin + "/producto/" + productSlug(product as any);
@@ -159,7 +160,7 @@ export async function renderPublicHtml(c: any, response: Response) {
   } else if (path === "/categorias" || path.startsWith("/categorias/")) {
     const categories = await rows(
       c.env.DB,
-      "SELECT id,name FROM categories WHERE EXISTS(SELECT 1 FROM products p WHERE p.category_id=categories.id AND p.published=1 AND p.archived=0 AND EXISTS(SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.active=1)) ORDER BY name",
+      "SELECT id,name FROM categories WHERE EXISTS(SELECT 1 FROM products p WHERE p.category_id=categories.id AND p.published=1 AND p.archived=0 AND EXISTS(SELECT 1 FROM variants v JOIN catalog_availability a ON a.variant_id=v.id WHERE v.product_id=p.id AND v.active=1)) ORDER BY name",
     );
     const selected =
       categories.find(
