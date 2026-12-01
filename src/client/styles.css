@@ -5,3 +5,10 @@
 @import "./styles/shop.css";
 @import "./styles/responsive-layout.css";
 @import "./styles/print-and-utilities.css";
+@import "./styles/admin-theme.css";
+@import "./styles/shop-responsive.css";
+
+@import "./styles/market-layout.css";
+@import "./styles/market-catalog.css";
+@import "./styles/market-mobile.css";
+@import "./styles/pos-mobile.css";

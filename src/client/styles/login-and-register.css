@@ -227,25 +227,6 @@
   padding: 3px 6px;
   border-radius: 4px;
 }
-.cart-customer {
-  margin: 17px 20px;
-  padding: 10px;
-  background: #f9f9f9;
-  border: 1px dashed #e1e1e1;
-  border-radius: 7px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.cart-customer strong,
-.cart-customer small {
-  display: block;
-  font-size: 11px;
-}
-.cart-customer small {
-  font-size: 9px;
-  margin-top: 2px;
-}
 .cart-empty {
   min-height: 260px;
   display: flex;

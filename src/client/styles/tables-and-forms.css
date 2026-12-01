@@ -472,15 +472,6 @@ dialog::backdrop {
   justify-content: space-between;
   margin: 12px 0;
 }
-.csv-example {
-  display: block;
-  padding: 13px;
-  background: #f5f5f5;
-  border-radius: 7px;
-  font-size: 11px;
-  overflow-x: auto;
-  margin: 13px 0 20px;
-}
 hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -895,18 +886,6 @@ td:has(> .row-actions) {
 .upload-setting input {
   font-size: 10px;
   width: 100%;
-}
-.category-tags {
-  padding: 0 20px 20px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.category-tags span {
-  font-size: 11px;
-  background: #f2f2f2;
-  border-radius: 5px;
-  padding: 6px 10px;
 }
 .offline-banner {
   position: sticky;

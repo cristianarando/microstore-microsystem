@@ -146,19 +146,12 @@ td div > small,
 .empty h3,
 .tabs button,
 .cart-line-info small,
-.cart-customer small,
 .cart-empty p,
 .cart-empty h3,
 .cart-checkout > small,
-.store-catalog .page-heading p,
 .store-product > small,
-.store-footer,
-.store-footer span,
-.product-detail > p,
 .tracking-card > p,
-.legal,
-.store-how p,
-.store-how h3 {
+.legal {
   color: #686868;
 }
 .low {
@@ -224,11 +217,7 @@ td div > small,
 .cart-checkout > div,
 .cart-checkout > small,
 .store-product > small,
-.store-header nav,
-.store-how p,
-.store-footer span,
 .eyebrow,
-.store-benefits span,
 .date-chip,
 .report-bars > div,
 .setting-row small {
@@ -243,16 +232,8 @@ td,
 .store-product > strong {
   font-size: 13px;
 }
-.store-hero p,
-.store-hero .eyebrow,
-.store-benefits span,
-.store-hero em,
-.store-catalog .page-heading h2,
 .store-product > strong,
-.store-product > div:last-child,
-.store-how h3,
-.store-footer > div:first-child > strong,
-.store-footer small {
+.store-product > div:last-child {
   color: #606060;
 }
 .table-scroll th {
@@ -267,9 +248,6 @@ td,
 }
 .welcome-strip p {
   color: #606060;
-}
-.store-announcement {
-  font-size: 12px;
 }
 .online-indicator {
   font-size: 12px;

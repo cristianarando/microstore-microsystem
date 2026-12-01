@@ -80,8 +80,7 @@ textarea:focus {
 .brand-dot {
   color: var(--brand-accent);
 }
-.store-switch,
-.user-avatar {
+.store-switch {
   background: #f0f0f0;
   color: #242424;
 }
@@ -143,13 +142,11 @@ td {
   background: #171717;
   border-color: #171717;
 }
-.pos-cart-header,
 .cart-checkout {
   background: #fafafa;
 }
 .cart-total,
-.cart-total strong,
-.product-detail-price strong {
+.cart-total strong {
   color: #171717;
 }
 .change-row {
@@ -161,16 +158,11 @@ td {
   background: #f3f3f3;
 }
 .tracking-card > p,
-.product-detail > p,
-.product-detail-price span,
 .legal {
   color: #555;
 }
 .legal h1 {
   color: #171717;
-}
-.product-detail > .product-art {
-  border-radius: 2px;
 }
 .login-story {
   background: #171717;

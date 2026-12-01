@@ -124,29 +124,6 @@
   .store-product-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-  .store-hero h1 {
-    font-size: 46px;
-  }
-  .store-header nav {
-    gap: 18px;
-  }
-  .hero-tag {
-    width: 190px;
-  }
-  .hero-tag strong {
-    font-size: 17px;
-  }
-  .hero-shopping-bag {
-    width: 170px;
-    height: 205px;
-  }
-  .hero-orbit {
-    width: 220px;
-    height: 220px;
-  }
-  .hero-sticker {
-    right: -20px;
-  }
   .purchase-grid {
     grid-template-columns: 1fr;
   }
@@ -233,54 +210,8 @@
   .cart-empty {
     min-height: 150px;
   }
-  .store-hero {
-    padding: 40px 5%;
-    min-height: 360px;
-  }
-  .store-hero h1 {
-    font-size: 41px;
-  }
-  .store-hero p {
-    font-size: 11px;
-  }
-  .store-header nav > a:not(.store-admin) {
-    display: none;
-  }
-  .store-catalog .page-heading {
-    flex-direction: column;
-  }
-  .store-catalog .search {
-    width: 100%;
-  }
-  .store-catalog .page-heading h2 {
-    font-size: 24px;
-  }
   .store-product-grid {
     gap: 24px 15px;
-  }
-  .store-image .product-art {
-    height: 190px;
-  }
-  .hero-tag {
-    bottom: 0;
-    right: -20px;
-  }
-  .hero-shopping-bag {
-    width: 140px;
-    height: 180px;
-  }
-  .hero-shopping-bag svg {
-    width: 80px;
-  }
-  .hero-orbit {
-    width: 190px;
-    height: 190px;
-  }
-  .hero-sticker {
-    width: 65px;
-    height: 65px;
-    font-size: 7px;
-    right: -15px;
   }
   .login-story {
     padding: 30px;
@@ -548,91 +479,15 @@
   .tabs button {
     font-size: 11px;
   }
-  .store-header {
-    padding: 20px 5%;
-    gap: 12px;
-  }
-  .store-name {
-    font-size: 19px;
-    max-width: 56%;
-  }
-  .store-header .button {
-    font-size: 0;
-    min-height: 36px;
-    padding: 9px;
-    gap: 7px;
-  }
-  .store-header .button > span {
-    font-size: 11px;
-  }
-  .store-admin {
-    display: none;
-  }
-  .store-announcement {
-    font-size: 8px;
-    padding: 9px;
-  }
-  .store-hero {
-    margin: 18px 5% 0;
-    grid-template-columns: 1fr;
-    min-height: auto;
-    padding: 32px 27px;
-  }
-  .store-hero h1 {
-    font-size: 44px;
-    line-height: 1.1;
-  }
-  .store-hero p {
-    font-size: 12px;
-  }
-  .hero-art {
-    display: none;
-  }
-  .store-benefits {
-    gap: 13px;
-    margin-top: 24px;
-  }
-  .store-benefits span {
-    font-size: 8px;
-  }
-  .store-catalog {
-    margin: 40px 5%;
-  }
-  .store-catalog .page-heading h2 {
-    font-size: 23px;
-  }
-  .store-catalog .page-heading p {
-    font-size: 11px;
-  }
   .store-product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 25px 14px;
-  }
-  .store-image .product-art {
-    height: 180px;
   }
   .store-product > strong {
     font-size: 12px;
   }
   .store-product > div:last-child > span {
     font-size: 12px;
-  }
-  .store-how {
-    grid-template-columns: 1fr;
-    gap: 28px;
-    padding: 30px 8%;
-  }
-  .store-how p {
-    font-size: 11px;
-    max-width: 280px;
-  }
-  .store-footer {
-    flex-direction: column;
-    gap: 25px;
-    padding: 30px 5%;
-  }
-  .store-footer > div:last-child {
-    text-align: left;
   }
   .last-order {
     margin: 18px 5%;
@@ -711,8 +566,5 @@
   }
   .stats-grid .stat-label {
     min-height: 22px;
-  }
-  .product-detail .product-art {
-    height: 210px;
   }
 }

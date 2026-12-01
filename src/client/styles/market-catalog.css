@@ -18,8 +18,7 @@
   gap: clamp(16px, 2.5vw, 36px);
   align-items: start;
 }
-.market-sidebar,
-.filters-page .market-filters {
+.market-sidebar {
   background: #fff;
   border: 1px solid var(--market-line);
   border-radius: 13px;
@@ -301,9 +300,6 @@
   padding: 9px;
   color: #454545;
   font-weight: 700;
-}
-.filters-page {
-  max-width: 640px;
 }
 .market-detail {
   display: grid;
