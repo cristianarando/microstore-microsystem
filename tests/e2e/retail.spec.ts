@@ -1,3 +1,4 @@
+import { registerMultiBranch } from "./multi-branch";
 import { registerReleaseChecks } from "./release-checks";
 import { registerLastUnit } from "./last-unit";
 import { registerCheckoutDisconnect } from "./checkout-disconnect";
@@ -36,3 +37,5 @@ registerMobileOrderLifecycle();
 registerBranchContact();
 registerLastUnit();
 registerCheckoutDisconnect();
+
+registerMultiBranch();
