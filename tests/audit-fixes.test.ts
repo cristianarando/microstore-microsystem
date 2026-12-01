@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { hash } from "../src/server/core/db";
+import { publishStoreEvent } from "../src/server/core/events";
 import { encode } from "fast-png";
 import { passwordHash } from "../src/server/modules/auth";
 import { beginBackup, createBackup, integrity, pruneBackups } from "../src/server/modules/operations";
@@ -100,6 +102,36 @@ afterAll(async () => {
 });
 
 describe("Audit fixes verification", () => {
+  it.each(["logout", "expiry", "demotion", "deactivation"])(
+    "ends an open order feed after %s before delivering the next event",
+    async (change) => {
+      const userId = crypto.randomUUID();
+      const token = crypto.randomUUID();
+      const sessionHash = await hash(token);
+      await db.prepare("INSERT INTO users VALUES(?,?,?,'unused','SELLER',1,?)")
+        .bind(userId, "Seller", userId + "@example.test", new Date().toISOString()).run();
+      await db.prepare("INSERT INTO sessions VALUES(?,?,?)")
+        .bind(sessionHash, userId, new Date(Date.now() + 60_000).toISOString()).run();
+      const cookie = "microstore_session=" + token;
+      const stream = await store.fetch(new Request(origin + "/api/v1/admin/orders/events", {
+        headers: { Cookie: cookie },
+      }));
+      expect(stream.status).toBe(200);
+      const reader = stream.body!.getReader();
+      try {
+        expect(new TextDecoder().decode((await reader.read()).value)).toContain(": connected");
+        if (change === "logout") await req("/api/v1/auth/logout", {}, { cookie });
+        if (change === "expiry") await db.prepare("UPDATE sessions SET expires_at='2000' WHERE token_hash=?").bind(sessionHash).run();
+        if (change === "demotion") await db.prepare("UPDATE users SET role='INVENTORY' WHERE id=?").bind(userId).run();
+        if (change === "deactivation") await db.prepare("UPDATE users SET active=0 WHERE id=?").bind(userId).run();
+        publishStoreEvent(db, { type: "order.updated", orderId: "fixture", status: "READY" });
+        expect((await reader.read()).done).toBe(true);
+      } finally {
+        await reader.cancel();
+      }
+    },
+  );
+
   it("normalizes Bolivian phone numbers with invisible Unicode characters and 00591 prefix", async () => {
     const productId = await createProduct("Phone test");
     const variant = (await req("/api/v1/public/product/" + productId)).data[0];
@@ -303,6 +335,9 @@ describe("Audit fixes verification", () => {
     expect(secondLogo.status).toBe(200);
     expect(await store.env.BUCKET.head(firstLogo.data.key)).toBeNull();
 
+    await db.prepare("INSERT INTO expenses(id,category,description,amount,method,paid,incurred_on,actor_id,created_at) VALUES('backup-expense','Test','Receipt',10,'CASH',0,'2026','owner','2026')").run();
+    const receipt = await req("/api/v1/admin/expenses/backup-expense/attachments", undefined, { raw: png1 });
+    expect(receipt.status).toBe(200);
     const b1 = await createBackup(store.env, await beginBackup(store.env));
     const b2 = await createBackup(store.env, await beginBackup(store.env));
     const b3 = await createBackup(store.env, await beginBackup(store.env));
@@ -314,6 +349,14 @@ describe("Audit fixes verification", () => {
     expect(runs.map((r: any) => r.id)).toEqual([b3.id, b2.id]);
     expect(await store.env.BUCKET.head("backups/" + b1.id + "/snapshot.enc")).toBeNull();
     expect(await store.env.BUCKET.head("backups/media/" + m1.checksum)).not.toBeNull();
+    const receiptKey = "attachments/" + receipt.data.id + ".png";
+    const manifests = await Promise.all([b2, b3].map(async (backup) =>
+      (await req("/api/v1/admin/backups/" + backup.id + "/manifest")).data.media
+        .find((file: { key: string }) => file.key === receiptKey)));
+    expect(manifests[0]?.key).toBe(receiptKey);
+    expect(manifests[1]).toEqual(manifests[0]);
+    const retained = await req("/api/v1/admin/backups/" + b3.id + "/media?key=" + encodeURIComponent(receiptKey));
+    expect(retained.status).toBe(200);
 
     expect((await req("/api/v1/admin/config/images/logo", undefined, { method: "DELETE" })).status).toBe(200);
     expect(await store.env.BUCKET.head(secondLogo.data.key)).toBeNull();
@@ -477,9 +520,24 @@ describe("Audit fixes verification", () => {
     expect(mismatchNoReason.status).toBe(422);
     expect(mismatchNoReason.data.code).toBe("REASON_REQUIRED");
 
+    // A second movement commits after validation, before the close transaction.
+    const batch = db.batch.bind(db);
+    const interveningMovement = vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
+      await db.prepare("INSERT INTO cash_movements VALUES(?,?,100,'MANUAL_IN',?,'Test movement','owner',?)")
+        .bind(crypto.randomUUID(), cashOpen.data.id, crypto.randomUUID(), new Date().toISOString()).run();
+      return batch(statements);
+    });
+    try {
+      const stale = await req("/api/v1/admin/cash/sessions/" + cashOpen.data.id + "/close", { counted: 2000 });
+      expect(stale.status).toBe(409);
+      expect(await db.prepare("SELECT closed_at FROM cash_sessions WHERE id=?").bind(cashOpen.data.id).first())
+        .toEqual({ closed_at: null });
+    } finally {
+      interveningMovement.mockRestore();
+    }
     const exactNoReason = await req(
       "/api/v1/admin/cash/sessions/" + cashOpen.data.id + "/close",
-      { counted: 2000, reason: "", expected_balance: 2000 },
+      { counted: 2100, reason: "" },
     );
     expect(exactNoReason.status).toBe(200);
 

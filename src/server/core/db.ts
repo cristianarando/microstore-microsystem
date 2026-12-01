@@ -1,17 +1,17 @@
-import type { Database, PreparedStatement } from "../../runtime/contracts";
+import type { Database, PreparedStatement, QueryDatabase } from "../../runtime/contracts";
 import { Problem, type User } from "./contracts";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
-export const sql = (db: Database, query: string, ...args: unknown[]) =>
+export const sql = (db: QueryDatabase, query: string, ...args: unknown[]) =>
   db.prepare(query).bind(...args);
 export const rows = async <T = Record<string, any>>(
-  db: Database,
+  db: QueryDatabase,
   query: string,
   ...args: unknown[]
 ) => (await sql(db, query, ...args).all<T>()).results;
 export const one = async <T = Record<string, any>>(
-  db: Database,
+  db: QueryDatabase,
   query: string,
   ...args: unknown[]
 ) => sql(db, query, ...args).first<T>();

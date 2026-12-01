@@ -8,9 +8,13 @@ export interface PreparedStatement {
   run(): Promise<void>;
 }
 
-export interface Database {
+export interface QueryDatabase {
   prepare(query: string): PreparedStatement;
+}
+
+export interface Database extends QueryDatabase {
   batch(statements: PreparedStatement[]): Promise<unknown>;
+  withReadSnapshot<T>(read: (db: QueryDatabase) => Promise<T>): Promise<T>;
 }
 
 export interface ObjectMetadata {

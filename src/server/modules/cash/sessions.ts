@@ -170,10 +170,9 @@ cashSessionRoutes.post("/cash/sessions/:id/close", async (c) => {
         guard(
           db,
           `EXISTS(SELECT 1 FROM cash_sessions s WHERE s.id=? AND s.closed_at IS NULL
-            AND (? IS NULL OR s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0)=?))`,
+            AND s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0)=?)`,
           id,
-          body.expected_balance ?? null,
-          body.expected_balance ?? null,
+          session.current_expected,
         ),
         statement,
       ],

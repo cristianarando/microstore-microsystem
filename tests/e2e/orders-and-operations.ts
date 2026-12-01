@@ -288,7 +288,7 @@ export function registerOrdersAndOperations() {
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page
-        .getByRole("link", { name: "Base cifrada", exact: true })
+        .getByRole("link", { name: "Respaldo principal", exact: true })
         .first()
         .click(),
     ]);

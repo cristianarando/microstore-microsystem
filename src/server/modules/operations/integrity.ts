@@ -1,7 +1,8 @@
-import type { Database } from "../../../runtime/contracts";
-import { one, rows } from "../../core/db";
+import type { QueryDatabase } from "../../../runtime/contracts";
+import { rows } from "../../core/db";
 
 export const VERSION = "1.0.0";
+export const SNAPSHOT_VERSION = "2";
 
 export const backupTables = [
   "store_config",
@@ -35,14 +36,26 @@ export const backupTables = [
   "refund_details",
 ] as const;
 
+export type BackupFile = { key: string; backup_key: string; checksum: string; size: number };
+export type TablePart = BackupFile & { table: typeof backupTables[number]; count: number };
 export type Snapshot = {
   version: string;
   schema: Record<string, string[]>;
   created_at: string;
   source_installation: string;
   tables: Record<string, Record<string, any>[]>;
-  media: { key: string; backup_key: string; checksum: string; size: number }[];
+  media: (BackupFile & { plaintext?: { checksum: string; size: number } })[];
+  parts?: TablePart[];
 };
+
+export function backupFiles(snapshot: Snapshot): BackupFile[] {
+  return [...snapshot.media, ...(snapshot.parts ?? [])];
+}
+
+export function snapshotRows(snapshot: Snapshot) {
+  return backupTables.reduce((sum, table) => sum + (snapshot.tables[table]?.length ?? 0), 0)
+    + (snapshot.parts ?? []).reduce((sum, part) => sum + part.count, 0);
+}
 
 export const digest = async (buffer: ArrayBuffer) =>
   Array.from(
@@ -50,7 +63,7 @@ export const digest = async (buffer: ArrayBuffer) =>
     (b) => b.toString(16).padStart(2, "0"),
   ).join("");
 
-export async function schema(db: Database) {
+export async function schema(db: QueryDatabase) {
   const result: Record<string, string[]> = {};
   for (const table of backupTables)
     result[table] = (await rows(db, `PRAGMA table_info(${table})`)).map(
@@ -59,16 +72,7 @@ export async function schema(db: Database) {
   return result;
 }
 
-export async function auditRevision(db: Database) {
-  return JSON.stringify(
-    await one(
-      db,
-      "SELECT COUNT(*) AS count,MAX(rowid) AS last FROM audit_logs",
-    ),
-  );
-}
-
-export async function integrity(db: Database) {
+export async function integrity(db: QueryDatabase) {
   const fk = await rows(db, "PRAGMA foreign_key_check"),
     physical = await rows(
       db,

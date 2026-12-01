@@ -107,7 +107,7 @@ export function BackupsPage() {
                       download
                     >
                       <Download size={14} />
-                      Base cifrada
+                      Respaldo principal
                     </a>
                     <a
                       className="button ghost compact"
@@ -125,10 +125,9 @@ export function BackupsPage() {
         </DataTable>
       </section>
       <p className="notice">
-        La base cifrada y la lista de archivos no reemplazan una copia externa
-        completa de las imágenes. Usa la herramienta de respaldo para descargar
-        ambos y verificar sus sumas. Conserva las claves de recuperación fuera
-        de esta cuenta.
+        Usa la herramienta de respaldo para descargar una copia completa con todas
+        las partes de la base de datos y los archivos adjuntos. La herramienta
+        verifica cada archivo. Guarda las claves de recuperación por separado.
       </p>
       <section className="panel">
         <div className="panel-heading">

@@ -15,13 +15,18 @@ class DirectOnly(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def request(endpoint, path, payload=None, binary=False):
-    origin = endpoint["url"].rstrip("/")
+def secure_origin(value):
+    origin = value.rstrip("/")
     url = urllib.parse.urlsplit(origin)
     if url.scheme != "https" and not (url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1")):
         raise ValueError("Use HTTPS outside loopback.")
-    if url.path or url.query or url.fragment or url.username or not url.hostname:
+    if url.path or url.query or url.fragment or url.username is not None or not url.hostname:
         raise ValueError("Supply the store origin without a path or credentials.")
+    return origin
+
+
+def request(endpoint, path, payload=None, binary=False):
+    origin = secure_origin(endpoint["url"])
     headers = {"Origin": origin, "X-Microstore-Operations": endpoint["operations_secret"]}
     if endpoint.get("site_token"):
         headers["OAI-Sites-Authorization"] = "Bearer " + endpoint["site_token"]
@@ -95,16 +100,17 @@ def restore(target, directory):
     for entry in manifest["media"]:
         verify_media(entry, media_path(directory, entry["key"]).read_bytes())
     start = request(target, "/operations/restore/start", {
-        "snapshot": snapshot.decode(), "expected_source": manifest["source_installation"]
+        "snapshot": snapshot.decode(), "expected_source": manifest["source_installation"],
+        "supports_parts": True,
     })
     prefix = "/operations/restore/" + start["job_id"]
     print("Restore job " + start["job_id"], file=sys.stderr)
-    while not request(target, prefix + "/step", {})["done"]:
-        pass
-    for entry in start["media"]:
+    for entry in start.get("parts", []) + start["media"]:
         contents = media_path(directory, entry["key"]).read_bytes()
         verify_media(entry, contents)
         request(target, prefix + "/media?key=" + urllib.parse.quote(entry["key"], safe=""), contents)
+    while not request(target, prefix + "/step", {})["done"]:
+        pass
     return request(target, prefix + "/finish", {})
 
 

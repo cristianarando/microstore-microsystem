@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, mkdir, open } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import app from "../server/index";
 import type { Bindings } from "../server/core/contracts";
@@ -39,6 +40,35 @@ export function environmentSecrets(source: NodeJS.ProcessEnv): StoreSecrets {
     LOCAL_DEMO,
   };
 }
+async function prepareDatabase(root: string) {
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  const filename = join(root, "store.sqlite");
+  if (process.getuid) {
+    const owner = process.getuid();
+    const dir = await lstat(root);
+    if (!dir.isDirectory() || dir.uid !== owner || (dir.mode & 0o077) !== 0)
+      throw new Error("DATA_DIR must be a private directory owned by the service account (mode 0700).");
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+      const file = await open(filename + suffix, flags | (suffix ? 0 : constants.O_CREAT), 0o600)
+        .catch((error: NodeJS.ErrnoException) => {
+          if (suffix && error.code === "ENOENT") return null;
+          throw error;
+        });
+      if (!file) continue;
+      try {
+        const info = await file.stat();
+        if (!info.isFile() || info.uid !== owner || info.nlink !== 1)
+          throw new Error("SQLite storage must use private files owned by the service account.");
+        if (info.mode & 0o077) await file.chmod(0o600);
+      } finally {
+        await file.close();
+      }
+    }
+  }
+  return filename;
+}
+
 export async function openStore(options: {
   dataDir: string;
   assetsDir?: string;
@@ -47,8 +77,7 @@ export async function openStore(options: {
   secrets?: StoreSecrets;
 }) {
   const root = resolve(options.dataDir);
-  await mkdir(root, { recursive: true, mode: 0o700 });
-  const db = new SqliteDatabase(join(root, "store.sqlite"));
+  const db = new SqliteDatabase(await prepareDatabase(root));
   try {
     if (options.migrate !== false)
       db.migrate(resolve(options.migrationsDir ?? "drizzle"));

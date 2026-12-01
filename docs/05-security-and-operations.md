@@ -38,11 +38,13 @@ sequenceDiagram
 
   O->>Ops: POST /api/v1/admin/backups
   Ops->>Ops: Creates consistent isolated SQLite snapshot + SHA-256
-  Ops->>Crypto: Encrypts database snapshot via AES-256-GCM
+  Ops->>Crypto: Encrypts records, large table parts and private receipt images via AES-256-GCM
   Crypto-->>Disk: Persists backup_runs row and encrypted blob
   O->>Ops: Downloads encrypted database (.enc) and file manifest JSON
   Note over O,Disk: Restoration via scripts/store-transfer.py targets a clean isolated database and places the store into maintenance_mode=1 on startup until verified.
 ```
+
+Use the current `scripts/store-transfer.py` for a complete portable copy. It downloads the encrypted snapshot, any encrypted table parts, private receipts and public artwork, then checks their digests. The restore client accepts both the original single-file database format and the new multipart format. Historic v1 copies can contain readable receipt images. Create a new backup and protect older copies according to the store's retention policy.
 
 ---
 
@@ -62,6 +64,8 @@ Generated securely with `pnpm setup:env` ([`scripts/setup-env.mjs`](../scripts/s
 | `TRACKING_SECRET` | Yes | HMAC secret for public order tracking tokens (`/pedido/:token`) |
 | `BACKUP_SECRET` | Backups | 256-bit secret for AES-256-GCM backup encryption |
 | `OPERATIONS_SECRET` | Restore | Operational secret guarding isolated database restoration |
+
+On POSIX hosts, run the service with its own account. A pre-created `DATA_DIR` must be owned by that account and have mode `0700`. The runtime checks the directory and restricts SQLite files before opening them. On Windows, grant the service account and authorized administrators access through the directory's ACL.
 
 ---
 

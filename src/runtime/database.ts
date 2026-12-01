@@ -3,7 +3,7 @@ import { foldSearch } from "../shared/product-search";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import type { Database, PreparedStatement, Row } from "./contracts";
+import type { Database, PreparedStatement, QueryDatabase, Row } from "./contracts";
 
 function sqlValue(value: unknown): SQLInputValue {
   if (
@@ -45,7 +45,7 @@ class Statement implements PreparedStatement {
 
 export class SqliteDatabase implements Database {
   private readonly connection: DatabaseSync;
-  constructor(filename: string) {
+  constructor(private readonly filename: string) {
     this.connection = new DatabaseSync(filename, {
       enableForeignKeyConstraints: true,
     });
@@ -62,6 +62,16 @@ export class SqliteDatabase implements Database {
   }
   prepare(query: string) {
     return new Statement(this.connection, query);
+  }
+
+  async withReadSnapshot<T>(read: (db: QueryDatabase) => Promise<T>) {
+    const reader = new DatabaseSync(this.filename, { readOnly: true });
+    try {
+      reader.exec("BEGIN");
+      return await read({ prepare: (query) => new Statement(reader, query) });
+    } finally {
+      reader.close();
+    }
   }
 
   private transaction<T>(work: () => T): T {

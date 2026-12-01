@@ -1,11 +1,14 @@
 import { spawn } from "node:child_process";
 import {
   copyFile,
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   rm,
+  stat,
+  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +21,8 @@ import {
   maintenance,
 } from "../src/server/modules/operations";
 import { testStore } from "./helpers/store";
+import { seal } from "../src/server/core/crypto";
+import { digest, schema } from "../src/server/modules/operations/integrity";
 
 async function transfer(input: object) {
   const windows = process.platform === "win32";
@@ -45,7 +50,7 @@ async function transfer(input: object) {
   return JSON.parse(out);
 }
 
-it("restores a saved pre-migration store and its media without the source, then survives a restart", async () => {
+it("restores a large pre-migration store and encrypted receipts from portable files, then survives a restart", async () => {
   const root = await mkdtemp(join(tmpdir(), "microstore-transfer-"));
   const migrationsDir = join(root, "previous-migrations"),
     directory = join(root, "saved");
@@ -75,6 +80,7 @@ it("restores a saved pre-migration store and its media without the source, then 
     });
   }
   const logo = Uint8Array.from([2, 4, 8, 16]);
+  const receipt = await readFile("public/icon-192.png");
   let server: Awaited<ReturnType<typeof listenStore>> | undefined;
   try {
     await mkdir(migrationsDir);
@@ -101,6 +107,15 @@ it("restores a saved pre-migration store and its media without the source, then 
     await source.env.DB.prepare(
       "UPDATE store_config SET logo_key='brand.png' WHERE id=1",
     ).run();
+    await source.env.DB.prepare(`
+      WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<50001)
+      INSERT INTO customers SELECT printf('c%d',n), printf('%0160d',n),'70000000','2020' FROM seq
+    `).run();
+    await source.env.DB.prepare(`INSERT INTO expenses
+      SELECT 'exp','Test','Travel',50,'CASH',0,'2020',id,'2020' FROM users`).run();
+    await source.env.DB.prepare(`INSERT INTO attachments
+      SELECT 'receipt','exp','attachments/test.png','test.png',id,'2020' FROM users`).run();
+    await source.env.BUCKET.put("attachments/test.png", receipt);
     await source.env.DB.prepare(
       "INSERT INTO orders(id,code,channel,status,delivery_type,total,created_at) VALUES('old','QA-LEGACY','ONLINE','PENDING_CONFIRMATION','PICKUP',0,?)",
     )
@@ -115,16 +130,27 @@ it("restores a saved pre-migration store and its media without the source, then 
     const manifest = JSON.parse(
       await readFile(join(directory, "manifest.json"), "utf8"),
     );
-    expect(manifest.media).toHaveLength(1);
+    expect(manifest.media.some((file: { key: string }) => file.key.startsWith("parts/customers-"))).toBe(true);
+    const savedReceipt = await readFile(join(directory, "media", "attachments", "test.png"));
+    expect(savedReceipt).not.toEqual(receipt);
+    expect(savedReceipt.includes(receipt)).toBe(false);
     const target = await openStore({ dataDir, secrets: targetSecrets });
     server = await listenStore(target, { port: 0 });
-    const restored = await transfer({
+    const restoreConfig = {
       target: {
         url: server.url,
         operations_secret: targetSecrets.OPERATIONS_SECRET,
       },
       directory,
-    });
+    };
+    const receiptPath = join(directory, "media", "attachments", "test.png");
+    const damaged = Buffer.from(savedReceipt);
+    damaged[0] ^= 1;
+    await writeFile(receiptPath, damaged);
+    await expect(transfer(restoreConfig)).rejects.toThrow("Incorrect media size or checksum");
+    expect(await target.env.DB.prepare("SELECT COUNT(*) AS n FROM restore_state").first()).toEqual({ n: 0 });
+    await writeFile(receiptPath, savedReceipt);
+    const restored = await transfer(restoreConfig);
     expect(restored.restoration).toMatchObject({
       ok: true,
       maintenance_mode: true,
@@ -147,12 +173,65 @@ it("restores a saved pre-migration store and its media without the source, then 
         await (await reopened.env.BUCKET.get("brand.png"))!.arrayBuffer(),
       ),
     ).toEqual(logo);
+    expect(Buffer.from(await (await reopened.env.BUCKET.get("attachments/test.png"))!.arrayBuffer())).toEqual(receipt);
+    expect(await reopened.env.DB.prepare("SELECT COUNT(*) AS n FROM customers").first()).toEqual({ n: 50001 });
     expect((await post(server.url, "/auth/login", login)).status).toBe(200);
   } finally {
     await server?.close();
     await rm(root, { recursive: true, force: true });
   }
-}, 45000);
+}, 90000);
+
+it("restores v1 archives containing inline rows and unencrypted receipt files", async () => {
+  const root = await mkdtemp(join(tmpdir(), "microstore-v1-"));
+  const secrets = { BACKUP_SECRET: crypto.randomUUID(), OPERATIONS_SECRET: crypto.randomUUID() };
+  const store = await testStore(secrets);
+  const server = await listenStore(store, { port: 0 });
+  try {
+    const key = "attachments/legacy.png";
+    const receipt = Uint8Array.from([137, 80, 78, 71]);
+    const file = { key, size: receipt.length, checksum: await digest(receipt.buffer) };
+    const snapshot = await seal(JSON.stringify({
+      version: "1.0.0", source_installation: "legacy", schema: await schema(store.env.DB),
+      tables: { customers: [{ id: "c", name: "Legacy", phone: "70000000", created_at: "2020" }] },
+      media: [{ ...file, backup_key: "backups/media/" + file.checksum }],
+    }), secrets.BACKUP_SECRET, "microstore-backup-v1");
+    await mkdir(join(root, "media", "attachments"), { recursive: true });
+    await writeFile(join(root, "media", key), receipt);
+    await writeFile(join(root, "snapshot.enc"), snapshot);
+    await writeFile(join(root, "manifest.json"), JSON.stringify({ source_installation: "legacy", media: [file] }));
+    const result = await transfer({
+      target: { url: server.url, operations_secret: secrets.OPERATIONS_SECRET }, directory: root,
+    });
+    expect(result.restoration.ok).toBe(true);
+    expect(await store.env.DB.prepare("SELECT name FROM customers").first()).toEqual({ name: "Legacy" });
+    expect(new Uint8Array(await (await store.env.BUCKET.get(key))!.arrayBuffer())).toEqual(receipt);
+  } finally {
+    await server.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.skipIf(!process.getuid)("refuses a shared POSIX directory and restricts SQLite files in a private one", async () => {
+  const root = await mkdtemp(join(tmpdir(), "microstore-modes-"));
+  try {
+    await chmod(root, 0o755);
+    await expect(openStore({ dataDir: root })).rejects.toThrow("DATA_DIR");
+    await chmod(root, 0o700);
+    const filename = join(root, "store.sqlite");
+    await writeFile(filename, "");
+    await chmod(filename, 0o644);
+    const store = await openStore({ dataDir: root });
+    try {
+      for (const suffix of ["", "-wal", "-shm"])
+        expect((await stat(filename + suffix)).mode & 0o077).toBe(0);
+    } finally {
+      await store.close();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 it("expires more than one batch of pending orders and records each cancellation once", async () => {
   const store = await testStore();
@@ -232,6 +311,22 @@ it("keeps the last good snapshot when a later cash reconciliation fails", async 
         .bind(next)
         .first(),
     ).toEqual({ status: "FAILED", error_code: "BACKUP_INTEGRITY" });
+  } finally {
+    await store.close();
+  }
+});
+
+it("keeps a consistent backup view while the store accepts writes", async () => {
+  const store = await testStore();
+  try {
+    const db = store.env.DB;
+    const count = "SELECT COUNT(*) AS n FROM customers";
+    await db.withReadSnapshot(async (snapshot) => {
+      expect(await snapshot.prepare(count).first()).toEqual({ n: 0 });
+      await db.prepare("INSERT INTO customers VALUES('new','Customer','70000000','2020')").run();
+      expect(await snapshot.prepare(count).first()).toEqual({ n: 0 });
+    });
+    expect(await db.prepare(count).first()).toEqual({ n: 1 });
   } finally {
     await store.close();
   }

@@ -5,6 +5,11 @@ The target must be empty; this script never deletes transactional records.
 import concurrent.futures,hashlib,importlib.util,json,pathlib,secrets,sys,time,urllib.error,urllib.parse,urllib.request,uuid
 
 def main(config):
+    module_path=pathlib.Path(__file__).resolve().parents[1]/'scripts/store-transfer.py'
+    spec=importlib.util.spec_from_file_location('microstore_transfer',module_path);transfer=importlib.util.module_from_spec(spec);spec.loader.exec_module(transfer)
+    for endpoint in (config['source'],config['target']):
+        transfer.secure_origin(endpoint['url'])
+    opener=urllib.request.build_opener(transfer.DirectOnly())
     source=config['source'];target=config['target'];origin=source['url'].rstrip('/');owner_password=config['password'];report={'checks':[]};started=time.monotonic()
     def call(path,body=None,session='',method=None,endpoint=source,raw=None,idem=None,request_origin=None,ops=False):
         base=endpoint['url'].rstrip('/');headers={'Origin':request_origin or base,'Idempotency-Key':idem or str(uuid.uuid4())}
@@ -16,7 +21,7 @@ def main(config):
         elif body is not None:payload=json.dumps(body).encode();headers['Content-Type']='application/json'
         request=urllib.request.Request(base+'/api/v1'+path,data=payload,headers=headers,method=method or ('POST' if payload is not None else 'GET'))
         try:
-            response=urllib.request.urlopen(request,timeout=180)
+            response=opener.open(request,timeout=180)
             payload=response.read();status=response.status;response_headers=response.headers
         except urllib.error.HTTPError as error:
             payload=error.read();status=error.code;response_headers=error.headers
@@ -100,15 +105,13 @@ def main(config):
     reconciliation,_=checked('Hosted ledger and reservation integrity',call('/admin/integrity',session=owner));assert reconciliation['ok']
     report['source_integrity']=reconciliation
     # Reuse the operational transfer implementation, including complete media copies.
-    module_path=pathlib.Path(__file__).resolve().parents[1]/'scripts/store-transfer.py'
-    spec=importlib.util.spec_from_file_location('microstore_transfer',module_path);transfer=importlib.util.module_from_spec(spec);spec.loader.exec_module(transfer)
     restore_started=time.monotonic();backup=transfer.request(source,'/operations/backup',{});snapshot=transfer.request(source,'/operations/backups/'+backup['id']+'/download',binary=True);manifest=transfer.request(source,'/operations/backups/'+backup['id']+'/manifest')
-    restoration=transfer.request(target,'/operations/restore/start',{'snapshot':snapshot.decode(),'expected_source':manifest['source_installation']});job=restoration['job_id']
-    while not transfer.request(target,'/operations/restore/'+job+'/step',{})['done']:pass
+    restoration=transfer.request(target,'/operations/restore/start',{'snapshot':snapshot.decode(),'expected_source':manifest['source_installation'],'supports_parts':True});job=restoration['job_id']
     for entry in manifest['media']:
         content=transfer.request(source,'/operations/backups/'+backup['id']+'/media?key='+urllib.parse.quote(entry['key'],safe=''),binary=True)
         assert len(content)==entry['size'] and hashlib.sha256(content).hexdigest()==entry['checksum']
         transfer.request(target,'/operations/restore/'+job+'/media?key='+urllib.parse.quote(entry['key'],safe=''),content)
+    while not transfer.request(target,'/operations/restore/'+job+'/step',{})['done']:pass
     finish=transfer.request(target,'/operations/restore/'+job+'/finish',{});assert finish['integrity']['ok']
     _,restored_headers=checked('Restored owner can log in',call('/auth/login',{'email':'validation-owner@example.invalid','password':owner_password},endpoint=target));restored_owner=restored_headers.get('Set-Cookie').split(';')[0]
     restored_catalog=collect('/admin/products',restored_owner,endpoint=target);assert len(restored_catalog)==101

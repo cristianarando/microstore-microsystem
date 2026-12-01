@@ -33,10 +33,14 @@ export function extractSessionCookie(cookieHeader: string | null | undefined) {
 export async function currentUser(request: Request, db: Database) {
   const cookie = extractSessionCookie(request.headers.get("cookie"));
   if (!cookie) return null;
+  return userForSession(db, await hash(cookie));
+}
+
+export function userForSession(db: Database, tokenHash: string) {
   return one<User>(
     db,
     "SELECT u.id,u.name,u.email,u.role,COALESCE(a.password_version,1) AS auth_version FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN account_security a ON a.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1",
-    await hash(cookie),
+    tokenHash,
     now(),
   );
 }

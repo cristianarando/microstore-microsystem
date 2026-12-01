@@ -41,6 +41,26 @@ export async function seal(
   );
   return "v1." + base64(iv) + "." + base64(new Uint8Array(ciphertext));
 }
+
+// Binary envelope for receipt images. The authenticated snapshot identifies its format.
+export async function sealBytes(bytes: ArrayBuffer, secret: string | undefined, purpose: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(purpose) },
+    await encryptionKey(secret), bytes,
+  );
+  const result = new Uint8Array(iv.length + encrypted.byteLength);
+  result.set(iv);
+  result.set(new Uint8Array(encrypted), iv.length);
+  return result.buffer;
+}
+
+export async function unsealBytes(bytes: ArrayBuffer, secret: string | undefined, purpose: string) {
+  return crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(purpose) },
+    await encryptionKey(secret), bytes.slice(12),
+  );
+}
 export async function unseal(
   value: string,
   secret: string | undefined,

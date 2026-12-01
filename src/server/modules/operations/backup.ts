@@ -1,14 +1,16 @@
 import { Problem, type Bindings } from "../../core/contracts";
-import { seal, unseal } from "../../core/crypto";
+import { seal, sealBytes, unseal } from "../../core/crypto";
 import { guard, hash, now, one, rows, sql, uid } from "../../core/db";
 import {
-  auditRevision,
+  backupFiles,
+  SNAPSHOT_VERSION,
   backupTables,
   digest,
   integrity,
   schema,
   VERSION,
   type Snapshot,
+  type TablePart,
 } from "./integrity";
 
 export async function pruneBackups(env: Bindings, keep = 14) {
@@ -45,7 +47,7 @@ export async function pruneBackups(env: Bindings, keep = 14) {
             "microstore-backup-v1",
           ),
         ) as Snapshot;
-        for (const media of snap.media) keptMedia.add(media.backup_key);
+        for (const file of backupFiles(snap)) keptMedia.add(file.backup_key);
       } catch {
         canPruneMedia = false;
         break;
@@ -64,7 +66,7 @@ export async function pruneBackups(env: Bindings, keep = 14) {
                   "microstore-backup-v1",
                 ),
               ) as Snapshot;
-              for (const media of snap.media) {
+              for (const media of backupFiles(snap)) {
                 if (!keptMedia.has(media.backup_key))
                   await env.BUCKET.delete(media.backup_key).catch(() => {});
               }
@@ -80,89 +82,116 @@ export async function pruneBackups(env: Bindings, keep = 14) {
     await sql(env.DB, "DELETE FROM backup_runs WHERE id=?", run.id).run();
 }
 
-export async function createBackup(env: Bindings, runId: string) {
-  try {
-    let snapshot: Snapshot | null = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const revision = await auditRevision(env.DB);
-      if (!(await integrity(env.DB)).ok) {
-        throw new Problem(
-          409,
-          "BACKUP_INTEGRITY",
-          "La conciliación detectó diferencias. Revisa la integridad antes de crear otro respaldo.",
-        );
-      }
-      const candidate: Snapshot = {
-        version: VERSION,
-        schema: await schema(env.DB),
-        created_at: now(),
-        source_installation: env.INSTALLATION_ID ?? "microstore",
-        tables: {},
-        media: [],
-      };
-      let count = 0,
-        bytes = 0;
-      for (const table of backupTables) {
-        const collected: Record<string, any>[] = [];
-        let cursor = 0;
-        while (true) {
-          const page = await rows(
-            env.DB,
-            `SELECT rowid AS _backup_rowid,* FROM ${table} WHERE rowid>? ORDER BY rowid LIMIT 200`,
-            cursor,
-          );
-          if (!page.length) break;
-          cursor = page[page.length - 1]._backup_rowid;
-          for (const record of page) {
-            delete record._backup_rowid;
-            collected.push(record);
-            count++;
-            bytes += new TextEncoder().encode(
-              JSON.stringify(record),
-            ).byteLength;
-          }
-          if (count > 50000 || bytes > 8_000_000)
-            throw new Problem(
-              409,
-              "BACKUP_TOO_LARGE",
-              "Esta tienda supera el límite de la copia portátil. Realiza una copia completa del directorio de datos con el servidor detenido.",
-            );
-        }
-        candidate.tables[table] = collected;
-      }
-      const mediaKeys = new Set<string>();
-      for (const p of candidate.tables.products)
-        if (p.image_key) mediaKeys.add(p.image_key);
-      for (const config of candidate.tables.store_config)
-        for (const field of ["logo_key", "qr_key"])
-          if (config[field]) mediaKeys.add(config[field]);
-      for (const attachment of candidate.tables.attachments)
-        mediaKeys.add(attachment.object_key);
-      for (const objectKey of mediaKeys) {
-        const object = await env.BUCKET.get(objectKey);
-        if (!object) throw new Error("MISSING_MEDIA");
-        const buffer = await object.arrayBuffer(),
-          checksum = await digest(buffer),
-          backupKey = `backups/media/${checksum}`;
-        if (!(await env.BUCKET.head(backupKey))) {
-          await env.BUCKET.put(backupKey, buffer, {
-            httpMetadata: object.httpMetadata,
-            customMetadata: { checksum },
-          });
-        }
-        candidate.media.push({
-          key: objectKey,
+async function collectSnapshot(env: Bindings, runId: string, createdKeys: Set<string>) {
+  return env.DB.withReadSnapshot(async (db) => {
+    if (!(await integrity(db)).ok)
+      throw new Problem(409, "BACKUP_INTEGRITY", "Revisa la conciliación antes de crear otro respaldo.");
+
+    const parts: TablePart[] = [];
+    const snapshot: Snapshot = {
+      version: SNAPSHOT_VERSION,
+      schema: await schema(db),
+      created_at: now(),
+      source_installation: env.INSTALLATION_ID ?? "microstore",
+      tables: {},
+      parts,
+      media: [],
+    };
+    const mediaKeys = new Map<string, boolean>();
+    for (const table of backupTables) {
+      let records: Record<string, any>[] = [];
+      let bytes = 0;
+      let cursor = 0;
+      let partNumber = 0;
+      const flushPart = async () => {
+        const key = `parts/${table}-${partNumber++}.enc`;
+        const backupKey = `backups/${runId}/${key}`;
+        const encrypted = await seal(JSON.stringify(records), env.BACKUP_SECRET, key);
+        createdKeys.add(backupKey);
+        await env.BUCKET.put(backupKey, encrypted);
+        parts.push({
+          table,
+          key,
           backup_key: backupKey,
-          checksum,
-          size: buffer.byteLength,
+          count: records.length,
+          size: Buffer.byteLength(encrypted),
+          checksum: await hash(encrypted),
         });
+        records = [];
+        bytes = 0;
+      };
+
+      while (true) {
+        const page = await rows(db,
+          `SELECT rowid AS _backup_rowid,* FROM ${table} WHERE rowid>? ORDER BY rowid LIMIT 200`,
+          cursor,
+        );
+        if (!page.length) break;
+        for (const record of page) {
+          cursor = record._backup_rowid;
+          delete record._backup_rowid;
+          const size = Buffer.byteLength(JSON.stringify(record));
+          if (records.length && (records.length >= 500 || bytes + size > 128 * 1024))
+            await flushPart();
+          records.push(record);
+          bytes += size;
+          if (table === "attachments") mediaKeys.set(record.object_key, true);
+          if (table === "products" && record.image_key) mediaKeys.set(record.image_key, false);
+          if (table === "store_config") {
+            for (const key of [record.logo_key, record.qr_key])
+              if (key) mediaKeys.set(key, false);
+          }
+        }
       }
-      if (revision === (await auditRevision(env.DB))) {
-        snapshot = candidate;
-        break;
+      if (partNumber) await flushPart();
+      else snapshot.tables[table] = records;
+    }
+    const previousReceipts = new Map<string, Snapshot["media"][number]>();
+    if (mediaKeys.size && [...mediaKeys.values()].includes(true)) {
+      const previous = await one(db, "SELECT id FROM backup_runs WHERE status='COMPLETED' ORDER BY created_at DESC,rowid DESC LIMIT 1");
+      if (previous) {
+        // A missing historical snapshot or a rotated key must not prevent a fresh copy.
+        const prior = await readSnapshot(env, previous.id).catch(() => null);
+        for (const receipt of prior?.media ?? [])
+          if (receipt.plaintext) previousReceipts.set(receipt.key, receipt);
       }
     }
-    if (!snapshot) throw new Error("CONCURRENT_WRITES");
+    for (const [key, privateReceipt] of mediaKeys) {
+      const object = await env.BUCKET.get(key);
+      if (!object) throw new Problem(409, "MISSING_MEDIA", "Falta un archivo del respaldo.");
+      const original = await object.arrayBuffer();
+      const originalChecksum = await digest(original);
+      const prior = previousReceipts.get(key);
+      if (privateReceipt && prior?.plaintext?.checksum === originalChecksum) {
+        const retained = await env.BUCKET.head(prior.backup_key);
+        if (retained?.size === prior.size && retained.customMetadata?.checksum === prior.checksum) {
+          snapshot.media.push(prior);
+          continue;
+        }
+      }
+      const bytes = privateReceipt
+        ? await sealBytes(original, env.BACKUP_SECRET, "backup-receipt:" + key)
+        : original;
+      const checksum = privateReceipt ? await digest(bytes) : originalChecksum;
+      const backupKey = privateReceipt
+        ? `backups/${runId}/receipts/${checksum}`
+        : `backups/media/${checksum}`;
+      if (privateReceipt) createdKeys.add(backupKey);
+      if (privateReceipt || !(await env.BUCKET.head(backupKey)))
+        await env.BUCKET.put(backupKey, bytes, { customMetadata: { checksum } });
+      snapshot.media.push({
+        key, backup_key: backupKey, checksum, size: bytes.byteLength,
+        ...(privateReceipt && { plaintext: { checksum: originalChecksum, size: original.byteLength } }),
+      });
+    }
+    return snapshot;
+  });
+}
+
+export async function createBackup(env: Bindings, runId: string) {
+  const createdKeys = new Set<string>();
+  try {
+    const snapshot = await collectSnapshot(env, runId, createdKeys);
     const encrypted = await seal(
         JSON.stringify(snapshot),
         env.BACKUP_SECRET,
@@ -170,6 +199,7 @@ export async function createBackup(env: Bindings, runId: string) {
       ),
       objectKey = `backups/${runId}/snapshot.enc`,
       checksum = await hash(encrypted);
+    createdKeys.add(objectKey);
     await env.BUCKET.put(objectKey, encrypted, {
       httpMetadata: { contentType: "application/octet-stream" },
       customMetadata: { checksum },
@@ -179,13 +209,14 @@ export async function createBackup(env: Bindings, runId: string) {
       "UPDATE backup_runs SET status='COMPLETED',object_key=?,checksum=?,byte_size=?,completed_at=? WHERE id=?",
       objectKey,
       checksum,
-      new TextEncoder().encode(encrypted).byteLength,
+      Buffer.byteLength(encrypted) + (snapshot.parts ?? []).reduce((sum, part) => sum + part.size, 0),
       now(),
       runId,
     ).run();
     await pruneBackups(env).catch(() => {});
     return { id: runId, status: "COMPLETED", checksum };
   } catch (error) {
+    for (const key of createdKeys) await env.BUCKET.delete(key).catch(() => {});
     await sql(
       env.DB,
       "UPDATE backup_runs SET status='FAILED',error_code=?,completed_at=? WHERE id=?",

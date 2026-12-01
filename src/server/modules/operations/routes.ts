@@ -1,15 +1,18 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
-import { unseal } from "../../core/crypto";
+import { unseal, unsealBytes } from "../../core/crypto";
 import { guard, hash, now, one, rows, sql, uid } from "../../core/db";
 import { closeStoreEvents } from "../../core/events";
 import { beginBackup, createBackup, readSnapshot } from "./backup";
 import {
   backupTables,
+  backupFiles,
   digest,
   integrity,
   schema,
+  SNAPSHOT_VERSION,
+  snapshotRows,
   VERSION,
   type Snapshot,
 } from "./integrity";
@@ -59,7 +62,7 @@ operationsRoutes.get("/admin/backups/:id/media", async (c) => {
   authorize(c.get("user"), "owner");
   const snapshot = await readSnapshot(c.env, c.req.param("id")),
     objectKey = c.req.query("key"),
-    entry = snapshot.media.find((m) => m.key === objectKey);
+    entry = backupFiles(snapshot).find((file) => file.key === objectKey);
   if (!entry) throw new Problem(404, "NOT_FOUND", "Archivo no disponible.");
   const object = await c.env.BUCKET.get(entry.backup_key);
   if (!object) throw new Problem(404, "NOT_FOUND", "Archivo no disponible.");
@@ -79,7 +82,7 @@ operationsRoutes.get("/admin/backups/:id/manifest", async (c) => {
     version: snapshot.version,
     created_at: snapshot.created_at,
     source_installation: snapshot.source_installation,
-    media: snapshot.media.map(({ key, checksum, size }) => ({
+    media: backupFiles(snapshot).map(({ key, checksum, size }) => ({
       key,
       checksum,
       size,
@@ -116,6 +119,7 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
     .object({
       snapshot: z.string().max(12_000_000),
       expected_source: z.string().min(1).max(200),
+      supports_parts: z.boolean().optional(),
     })
     .parse(await c.req.json());
   let snapshot: Snapshot;
@@ -160,7 +164,7 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
   };
   const suppliedSchema = JSON.stringify(snapshot.schema);
   if (
-    snapshot.version !== VERSION ||
+    ![VERSION, SNAPSHOT_VERSION].includes(snapshot.version) ||
     snapshot.source_installation !== body.expected_source ||
     ![
       currentSchema,
@@ -176,6 +180,8 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
       "RESTORE_SCHEMA",
       "El origen o la versión del respaldo no coincide con esta instalación.",
     );
+  if (snapshot.parts?.length && !body.supports_parts)
+    throw new Problem(409, "RESTORE_CLIENT_VERSION", "Actualiza la herramienta de restauración para cargar las partes de la base.");
   const job = uid(),
     snapshotKey = `restore/${job}/snapshot.enc`;
   await c.env.BUCKET.put(snapshotKey, body.snapshot);
@@ -205,10 +211,8 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
   closeStoreEvents(c.env.DB);
   return c.json({
     job_id: job,
-    rows: backupTables.reduce(
-      (sum, t) => sum + (snapshot.tables[t]?.length ?? 0),
-      0,
-    ),
+    rows: snapshotRows(snapshot),
+    parts: (snapshot.parts ?? []).map(({ key, checksum, size }) => ({ key, checksum, size })),
     media: snapshot.media.map(({ key, checksum, size }) => ({
       key,
       checksum,
@@ -218,11 +222,36 @@ operationsRoutes.post("/operations/restore/start", async (c) => {
 });
 
 operationsRoutes.post("/operations/restore/:id/step", async (c) => {
-  const { state, snapshot } = await restoreSnapshot(c.env, c.req.param("id")),
-    records = backupTables.flatMap((table) =>
-      (snapshot.tables[table] ?? []).map((record) => ({ table, record })),
-    ),
-    chunk = records.slice(state.row_offset, state.row_offset + 100);
+  const { state, snapshot } = await restoreSnapshot(c.env, c.req.param("id"));
+  // Apply tables in foreign-key order, including the embedded rows of v1 backups.
+  let offset: number = state.row_offset;
+  let chunk: { table: string; record: Record<string, any> }[] = [];
+  for (const table of backupTables) {
+    const inline = snapshot.tables[table] ?? [];
+    if (offset < inline.length) {
+      chunk = inline.slice(offset, offset + 100).map((record) => ({ table, record }));
+      break;
+    }
+    offset -= inline.length;
+    for (const part of snapshot.parts ?? []) {
+      if (part.table !== table) continue;
+      if (offset >= part.count) {
+        offset -= part.count;
+        continue;
+      }
+      const object = await c.env.BUCKET.get(`restore/${state.job_id}/${part.key}`);
+      if (!object) throw new Problem(409, "RESTORE_PART_MISSING", "Falta una parte de la base de datos.");
+      const encrypted = await object.text();
+      if ((await hash(encrypted)) !== part.checksum)
+        throw new Problem(422, "RESTORE_CHECKSUM", "La parte no coincide con el respaldo.");
+      const records = JSON.parse(await unseal(encrypted, c.env.BACKUP_SECRET, part.key));
+      if (!Array.isArray(records) || records.length !== part.count)
+        throw new Problem(422, "RESTORE_INVALID", "La parte tiene una cantidad de registros incorrecta.");
+      chunk = records.slice(offset).map((record) => ({ table, record }));
+      break;
+    }
+    if (chunk.length) break;
+  }
   if (!chunk.length) return c.json({ offset: state.row_offset, done: true });
   const statements = [
     guard(
@@ -272,14 +301,16 @@ operationsRoutes.post("/operations/restore/:id/step", async (c) => {
   await c.env.DB.batch(statements);
   return c.json({
     offset: state.row_offset + chunk.length,
-    done: state.row_offset + chunk.length >= records.length,
+    done: state.row_offset + chunk.length >= snapshotRows(snapshot),
   });
 });
 
 operationsRoutes.post("/operations/restore/:id/media", async (c) => {
-  const { snapshot } = await restoreSnapshot(c.env, c.req.param("id")),
+  const { state, snapshot } = await restoreSnapshot(c.env, c.req.param("id")),
     objectKey = c.req.query("key"),
-    entry = snapshot.media.find((m) => m.key === objectKey);
+    part = snapshot.parts?.find((p) => p.key === objectKey),
+    media = snapshot.media.find((m) => m.key === objectKey),
+    entry = part ?? media;
   if (!entry)
     throw new Problem(
       422,
@@ -296,19 +327,26 @@ operationsRoutes.post("/operations/restore/:id/media", async (c) => {
       "RESTORE_CHECKSUM",
       "La suma de verificación no coincide.",
     );
-  await c.env.BUCKET.put(entry.key, buffer, {
+  if (part) {
+    await c.env.BUCKET.put(`restore/${state.job_id}/${part.key}`, buffer);
+    return c.json({ ok: true });
+  }
+  const plain = media?.plaintext;
+  const bytes = plain
+    ? await unsealBytes(buffer, c.env.BACKUP_SECRET, "backup-receipt:" + entry.key)
+    : buffer;
+  if (plain && (bytes.byteLength !== plain.size || (await digest(bytes)) !== plain.checksum))
+    throw new Problem(422, "RESTORE_CHECKSUM", "El comprobante no coincide con el respaldo.");
+  await c.env.BUCKET.put(entry.key, bytes, {
     httpMetadata: { contentType: "image/png" },
-    customMetadata: { checksum: entry.checksum },
+    customMetadata: { checksum: plain?.checksum ?? entry.checksum },
   });
   return c.json({ ok: true });
 });
 
 operationsRoutes.post("/operations/restore/:id/finish", async (c) => {
   const { state, snapshot } = await restoreSnapshot(c.env, c.req.param("id")),
-    count = backupTables.reduce(
-      (sum, t) => sum + (snapshot.tables[t]?.length ?? 0),
-      0,
-    );
+    count = snapshotRows(snapshot);
   if (state.row_offset !== count)
     throw new Problem(
       409,
@@ -319,8 +357,8 @@ operationsRoutes.post("/operations/restore/:id/finish", async (c) => {
     const object = await c.env.BUCKET.head(media.key);
     if (
       !object ||
-      object.size !== media.size ||
-      object.customMetadata?.checksum !== media.checksum
+      object.size !== (media.plaintext ?? media).size ||
+      object.customMetadata?.checksum !== (media.plaintext ?? media).checksum
     )
       throw new Problem(
         409,
@@ -355,6 +393,8 @@ operationsRoutes.post("/operations/restore/:id/finish", async (c) => {
     ),
   ]);
   await c.env.BUCKET.delete(state.snapshot_key).catch(() => {});
+  for (const part of snapshot.parts ?? [])
+    await c.env.BUCKET.delete(`restore/${state.job_id}/${part.key}`).catch(() => {});
   return c.json({ ok: true, integrity: check, maintenance_mode: true });
 });
 
@@ -368,7 +408,7 @@ operationsRoutes.get("/operations/backups/:id/manifest", async (c) => {
     version: snapshot.version,
     created_at: snapshot.created_at,
     source_installation: snapshot.source_installation,
-    media: snapshot.media.map(({ key, checksum, size }) => ({
+    media: backupFiles(snapshot).map(({ key, checksum, size }) => ({
       key,
       checksum,
       size,
@@ -396,7 +436,7 @@ operationsRoutes.get("/operations/backups/:id/download", async (c) => {
 
 operationsRoutes.get("/operations/backups/:id/media", async (c) => {
   const snapshot = await readSnapshot(c.env, c.req.param("id")),
-    entry = snapshot.media.find((m) => m.key === c.req.query("key"));
+    entry = backupFiles(snapshot).find((file) => file.key === c.req.query("key"));
   if (!entry) throw new Problem(404, "NOT_FOUND", "Archivo no disponible.");
   const object = await c.env.BUCKET.get(entry.backup_key);
   if (!object) throw new Problem(404, "NOT_FOUND", "Archivo no disponible.");

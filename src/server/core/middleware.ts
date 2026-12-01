@@ -5,6 +5,8 @@ import { Problem, type AppEnv } from "./contracts";
 import { hash, one, uid } from "./db";
 import { currentUser } from "../modules/auth";
 
+const restoreUpload = /^\/api\/v1\/operations\/restore\/(?:start|[^/]+\/media)$/;
+
 export function applyCoreMiddleware(app: Hono<AppEnv>) {
   app.use("*", async (c, next) => {
     c.set("requestId", uid());
@@ -26,7 +28,7 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
 
   app.use("/api/*", async (c, next) => {
     const largeRestore =
-      c.req.path === "/api/v1/operations/restore/start" &&
+      restoreUpload.test(c.req.path) &&
       c.env.OPERATIONS_SECRET &&
       (await hash(c.req.header("X-Microstore-Operations") ?? "")) ===
         (await hash(c.env.OPERATIONS_SECRET));
@@ -53,7 +55,7 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
           "El origen de la solicitud no es válido.",
         );
       if (
-        c.req.path !== "/api/v1/operations/restore/start" &&
+        !restoreUpload.test(c.req.path) &&
         Number(c.req.header("content-length") ?? 0) > 3000000
       )
         throw new Problem(
