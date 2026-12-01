@@ -3,6 +3,7 @@ import type { AppEnv } from "../core/contracts";
 import { authRoutes, accountRoutes } from "./auth";
 import {
   catalogImportRoutes,
+  productQueryRoutes,
   categoryRoutes,
   productRoutes,
   publicCategoryRoutes,
@@ -50,6 +51,7 @@ export function registerModules(app: Hono<AppEnv>) {
   // Admin domain APIs (/api/v1/admin/*)
   app.route("/api/v1/admin", branchRoutes);
   app.route("/api/v1/admin", categoryRoutes);
+  app.route("/api/v1/admin", productQueryRoutes);
   app.route("/api/v1/admin", productRoutes);
   app.route("/api/v1/admin", catalogImportRoutes);
   app.route("/api/v1/admin", inventoryStockRoutes);

@@ -1,39 +1,16 @@
-import { useState } from "react";
-import { variantLabel } from "../../../shared/variant-options";
+import { useEffect, useState } from "react";
+import {
+  csvFields,
+  mapCsv,
+  openCsv,
+  type CsvFile,
+  type ImportMode,
+} from "./catalog-csv";
 import { api, command } from "../../core/api";
-import { date, money, toCents } from "../../core/format";
+import { date, money } from "../../core/format";
 import { useApp } from "../../core/context";
 import { useAction, usePagedData } from "../../core/hooks";
 import { Button, DataTable, ErrorBox, Field, Modal } from "../../components";
-
-function parseCsv(text: string) {
-  const result: string[][] = [];
-  let row: string[] = [],
-    field = "",
-    quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      if (quoted && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (c === "," && !quoted) {
-      row.push(field);
-      field = "";
-    } else if ((c === "\n" || c === "\r") && !quoted) {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      if (row.some(Boolean)) result.push(row);
-      row = [];
-      field = "";
-    } else field += c;
-  }
-  row.push(field);
-  if (row.some(Boolean)) result.push(row);
-  if (quoted) throw new Error("El CSV contiene comillas sin cerrar.");
-  return result;
-}
 
 export function ProductImportModal({ onClose }: { onClose: () => void }) {
   const { refresh, revision } = useApp(),
@@ -41,94 +18,115 @@ export function ProductImportModal({ onClose }: { onClose: () => void }) {
       "/admin/imports/products/history?limit=5",
       revision,
     ),
-    [rows, setRows] = useState<any[]>([]),
+    [file, setFile] = useState<CsvFile | null>(null),
+    [mode, setMode] = useState<ImportMode>("create"),
     [preview, setPreview] = useState<any>(null),
     action = useAction();
+  useEffect(() => {
+    let current = true;
+    setPreview(null);
+    if (!file) return;
+    const { rows, errors } = mapCsv(file, mode);
+    if (errors.length) setPreview({ valid: false, errors, rows: [] });
+    else
+      api("/admin/imports/products/preview", {
+        method: "POST",
+        body: JSON.stringify({ mode, rows }),
+      })
+        .then((result) => {
+          if (current) setPreview({ ...result, rows });
+        })
+        .catch((error) => {
+          if (current)
+            setPreview({ valid: false, errors: [error.message], rows: [] });
+        });
+    return () => {
+      current = false;
+    };
+  }, [file, mode]);
+  const rows: any[] = preview?.rows ?? [];
   return (
     <Modal title="Importar productos desde CSV" onClose={onClose} wide>
-      <p className="muted">
-        Valida hasta 500 filas antes de escribir. Montos en bolivianos.
+      <p>
+        <a download href="/plantilla-catalogo.csv">
+          Descargar plantilla editable en bolivianos
+        </a>
       </p>
-      <code className="csv-example">
-        name,sku,attributes,price,cost,initial_stock,minimum
-      </code>
-      <p className="info-note">
-        Para agrupar variantes, repite el mismo <code>product_group</code> en
-        sus filas. Puedes añadir columnas como <code>opcion:Color</code> u{" "}
-        <code>opcion:RAM</code>.
-      </p>
+      <Field label="Operación">
+        <select
+          value={mode}
+          onChange={(e) => {
+            setPreview(null);
+            setMode(e.target.value as ImportMode);
+          }}
+        >
+          <option value="create">Crear productos</option>
+          <option value="update">Actualizar precios y mínimos por SKU</option>
+        </select>
+      </Field>
+      {mode === "update" && (
+        <p>
+          Las celdas vacías conservan el valor actual. Las existencias y los
+          costos se mantienen.
+        </p>
+      )}
       <Field label="Archivo CSV">
         <input
           type="file"
-          disabled={action.busy}
           accept=".csv,text/csv"
-          onChange={(e) =>
-            action.run(async () => {
-              const file = e.target.files?.[0];
-              setPreview(null);
-              setRows([]);
-              if (!file) return;
-              const matrix = parseCsv(
-                  (await file.text()).replace(/^\uFEFF/, ""),
-                ),
-                headers = matrix.shift()?.map((name) => name.trim()) ?? [];
-              if (
-                !headers.includes("name") ||
-                !headers.includes("sku") ||
-                !headers.includes("price")
-              )
-                throw new Error(
-                  "Incluye las columnas name, sku y price en la primera fila.",
-                );
-              if (new Set(headers).size !== headers.length)
-                throw new Error("El archivo tiene encabezados repetidos.");
-              const parsed = matrix.map((row, rowIndex) => {
-                const o = Object.fromEntries(
-                  headers.map((h, i) => [h.trim(), row[i] ?? ""]),
-                );
-                const options = Object.entries(o)
-                  .filter(
-                    ([key, value]) => key.startsWith("opcion:") && value.trim(),
-                  )
-                  .map(([key, value]) => ({
-                    name: key.slice(7).trim(),
-                    value: value.trim(),
-                  }));
-                try {
-                  return {
-                    name: o.name,
-                    sku: o.sku,
-                    attributes: options.length
-                      ? variantLabel(options)
-                      : o.attributes || "Única",
-                    ...(options.length ? { options } : {}),
-                    ...(o.product_group?.trim()
-                      ? { product_group: o.product_group.trim() }
-                      : {}),
-                    price: toCents(o.price.trim()),
-                    cost: o.cost?.trim() ? toCents(o.cost.trim()) : null,
-                    initial_stock: o.initial_stock?.trim()
-                      ? Number(o.initial_stock.trim())
-                      : 0,
-                    minimum: o.minimum?.trim() ? Number(o.minimum.trim()) : 3,
-                  };
-                } catch (err) {
-                  throw new Error(
-                    "Fila " + (rowIndex + 1) + ": " + (err as Error).message,
-                  );
-                }
-              });
-              setRows(parsed);
-              setPreview(
-                await api("/admin/imports/products/preview", {
-                  method: "POST",
-                  body: JSON.stringify({ rows: parsed }),
-                }),
-              );
-            })
-          }
+          onChange={(e) => {
+            const selected = e.target.files?.[0];
+            setFile(null);
+            setPreview(null);
+            if (selected)
+              action.run(async () => setFile(openCsv(await selected.text())));
+          }}
         />
       </Field>
+      {file && (
+        <fieldset>
+          <legend>Columnas del archivo</legend>
+          <Field label="Unidad de los montos">
+            <select
+              value={file.unit}
+              onChange={(e) => {
+                setPreview(null);
+                setFile({ ...file, unit: e.target.value as CsvFile["unit"] });
+              }}
+            >
+              <option value="">Elige la unidad</option>
+              <option value="bob">Bolivianos (Bs)</option>
+              <option value="cents">Centavos</option>
+            </select>
+          </Field>
+          {file.headers.map((header, i) => (
+            <Field key={i} label={header}>
+              <select
+                value={file.mapping[i]}
+                onChange={(e) => {
+                  setPreview(null);
+                  setFile({
+                    ...file,
+                    mapping: file.mapping.map((key, j) =>
+                      j === i ? e.target.value : key,
+                    ),
+                  });
+                }}
+              >
+                <option value="">Omitir columna</option>
+                {Object.entries(csvFields).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+                {header.startsWith("opcion:") && (
+                  <option value={header}>{header}</option>
+                )}
+              </select>
+            </Field>
+          ))}
+        </fieldset>
+      )}
       <ErrorBox message={action.error} />
       {preview && (
         <>
@@ -142,14 +140,26 @@ export function ProductImportModal({ onClose }: { onClose: () => void }) {
               <p key={e}>{e}</p>
             ))}
           </div>
-          <DataTable headers={["Nombre", "Variante", "SKU", "Precio", "Stock"]}>
+          <DataTable
+            headers={[
+              "Nombre",
+              "Variante",
+              "SKU",
+              "Precio",
+              "Stock",
+              "Costo promedio",
+              "Mínimo",
+            ]}
+          >
             {rows.slice(0, 10).map((r, i) => (
               <tr key={i}>
                 <td>{r.name}</td>
                 <td>{r.attributes}</td>
                 <td>{r.sku}</td>
-                <td>{money(r.price)}</td>
-                <td>{r.initial_stock}</td>
+                <td>{r.price == null ? "Sin cambio" : money(r.price)}</td>
+                <td>{r.initial_stock ?? "Sin cambio"}</td>
+                <td>{r.cost == null ? "—" : money(r.cost)}</td>
+                <td>{r.minimum ?? "Sin cambio"}</td>
               </tr>
             ))}
           </DataTable>
@@ -158,13 +168,14 @@ export function ProductImportModal({ onClose }: { onClose: () => void }) {
             busy={action.busy}
             onClick={() =>
               action.run(async () => {
-                await command("/admin/imports/products/commit", { rows });
+                await command("/admin/imports/products/commit", { rows, mode });
                 refresh();
                 onClose();
               })
             }
           >
-            Importar {preview.product_count}{" "}
+            {mode === "update" ? "Actualizar" : "Importar"}{" "}
+            {preview.product_count}{" "}
             {preview.product_count === 1 ? "producto" : "productos"}
           </Button>
         </>

@@ -1,172 +1,13 @@
-import type { Database } from "../../../runtime/contracts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { maxProductVariants } from "../../../shared/variant-options";
 import { authorize, cents, Problem, text, type AppEnv } from "../../core/contracts";
-import { atomic, guard, movement, now, one, sql, uid } from "../../core/db";
+import { atomic, guard, movement, one, sql, uid } from "../../core/db";
 import { key } from "../../core/idempotency";
-import { pageRows } from "../../core/pagination";
-import { optionColumns, variantOptions, withOptions } from "./variant-options";
+import { optionColumns, variantOptions } from "./variant-options";
+import { variantSchema, productSchema, productStatements } from "./product-record";
 
-export const publicProductRoutes = new Hono<AppEnv>();
 export const productRoutes = new Hono<AppEnv>();
-
-const productQuery = `SELECT p.id AS product_id,p.created_at AS created_at,p.name,p.description,p.category_id,p.published,p.archived,p.version AS product_version,p.image_key,c.name AS category,v.*,i.on_hand,i.reserved,i.on_hand-i.reserved AS available,i.avg_cost FROM variants v JOIN products p ON p.id=v.product_id JOIN inventory i ON i.variant_id=v.id LEFT JOIN categories c ON c.id=p.category_id`;
-
-publicProductRoutes.get("/products", async (c) => {
-  const search = (c.req.query("search") ?? "").slice(0, 100),
-    category = c.req.query("category") ?? "";
-  const result = await pageRows(
-    c,
-    c.env.DB,
-    productQuery +
-      " WHERE p.published=1 AND p.archived=0 AND v.active=1 AND (p.name LIKE ? OR v.sku LIKE ?) AND (?='' OR p.category_id=?) ORDER BY p.name LIMIT 500",
-    "%" + search + "%",
-    "%" + search + "%",
-    category,
-    category,
-  );
-  return c.json(
-    result.map(
-      ({
-        id,
-        product_id,
-        name,
-        description,
-        created_at,
-        category_id,
-        category,
-        image_key,
-        sku,
-        attributes,
-        options_json,
-        price,
-        available,
-      }) =>
-        withOptions({
-          id,
-          product_id,
-          name,
-          description,
-          created_at,
-          category_id,
-          category,
-          image_key,
-          sku,
-          attributes,
-          options_json,
-          price,
-          available,
-        }),
-    ),
-  );
-});
-
-productRoutes.get("/products", async (c) => {
-  const archived = c.req.query("archived") === "1" ? 1 : 0;
-  const result = await pageRows(
-    c,
-    c.env.DB,
-    productQuery + " WHERE p.archived=? ORDER BY p.created_at DESC LIMIT 1000",
-    archived,
-  );
-  if (c.get("user").role === "SELLER") result.forEach((i) => delete i.avg_cost);
-  return c.json(result.map(withOptions));
-});
-
-const variantSchema = z.object({
-  sku: text,
-  attributes: text.default("Única"),
-  options: variantOptions,
-  price: cents,
-  cost: cents.nullable(),
-  minimum: z.number().int().min(0).max(10000),
-  barcode: z.string().max(100).optional(),
-  initial_stock: z.number().int().min(0).max(100000),
-});
-
-const productSchema = z
-  .object({
-    name: text,
-    description: z.string().max(3000).default(""),
-    category_id: z.string().nullable(),
-    published: z.boolean(),
-    variants: z.array(variantSchema).min(1).max(maxProductVariants),
-  })
-  .refine(
-    (b) => {
-      const options = b.variants.map((v) =>
-        optionColumns(v.options, v.attributes),
-      );
-      return (
-        new Set(b.variants.map((v) => v.sku)).size === b.variants.length &&
-        new Set(options.map((o) => o.label)).size === options.length &&
-        new Set(options.map((o) => o.key ?? o.label)).size === options.length
-      );
-    },
-    "Los SKU y las variantes deben ser únicos.",
-  );
-
-export function productStatements(
-  db: Database,
-  body: z.infer<typeof productSchema>,
-  actor: string,
-) {
-  const id = uid(),
-    statements = [
-      sql(
-        db,
-        "INSERT INTO products(id,name,description,category_id,published,created_at) VALUES(?,?,?,?,?,?)",
-        id,
-        body.name,
-        body.description,
-        body.category_id,
-        body.published ? 1 : 0,
-        now(),
-      ),
-    ];
-  for (const variant of body.variants) {
-    const variantId = uid();
-    const options = optionColumns(variant.options, variant.attributes);
-    statements.push(
-      sql(
-        db,
-        "INSERT INTO variants(id,product_id,sku,attributes,price,minimum,barcode,options_json,option_key) VALUES(?,?,?,?,?,?,?,?,?)",
-        variantId,
-        id,
-        variant.sku,
-        options.label,
-        variant.price,
-        variant.minimum,
-        variant.barcode?.trim() || null,
-        options.json,
-        options.key,
-      ),
-      sql(
-        db,
-        "INSERT INTO inventory(variant_id,on_hand,avg_cost) VALUES(?,?,?)",
-        variantId,
-        variant.initial_stock,
-        variant.cost,
-      ),
-    );
-    if (variant.initial_stock)
-      statements.push(
-        movement(
-          db,
-          variantId,
-          variant.initial_stock,
-          0,
-          "INITIAL",
-          id,
-          "Stock inicial validado",
-          actor,
-          variant.cost,
-        ),
-      );
-  }
-  return { id, statements };
-}
 
 productRoutes.post("/products", async (c) => {
   authorize(c.get("user"), "finance");
@@ -423,7 +264,7 @@ productRoutes.post("/products/:id/variants", async (c) => {
     ),
     sql(
       db,
-      "INSERT INTO inventory(variant_id,on_hand,avg_cost) VALUES(?,?,?)",
+      "INSERT INTO inventory(branch_id,variant_id,on_hand,avg_cost) VALUES(active_branch(),?,?,?)",
       id,
       body.initial_stock,
       body.cost,
@@ -478,7 +319,7 @@ productRoutes.post("/variants/:id/status", async (c) => {
       [
         guard(
           db,
-          "EXISTS(SELECT 1 FROM variants v JOIN inventory i ON i.variant_id=v.id WHERE v.id=? AND v.version=? AND (?=1 OR i.reserved=0))",
+          "EXISTS(SELECT 1 FROM variants v WHERE v.id=? AND v.version=? AND (?=1 OR NOT EXISTS(SELECT 1 FROM inventory i WHERE i.variant_id=v.id AND reserved>0)))",
           id,
           body.version,
           body.active ? 1 : 0,

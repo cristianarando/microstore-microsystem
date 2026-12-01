@@ -2,16 +2,23 @@ import type { Database, PreparedStatement } from "../../../runtime/contracts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { maxProductVariants } from "../../../shared/variant-options";
-import { authorize, cents, Problem, text, type AppEnv } from "../../core/contracts";
-import { atomic, now, one, replay, sql, uid } from "../../core/db";
+import {
+  authorize,
+  cents,
+  Problem,
+  text,
+  type AppEnv,
+} from "../../core/contracts";
+import { atomic, guard, now, one, replay, sql, uid } from "../../core/db";
 import { key } from "../../core/idempotency";
 import { pageRows } from "../../core/pagination";
-import { productStatements } from "./products";
+import { productStatements } from "./product-record";
 import { optionColumns, variantOptions } from "./variant-options";
 
 export const catalogImportRoutes = new Hono<AppEnv>();
 
 const csvSchema = z.object({
+  mode: z.literal("create").optional(),
   rows: z
     .array(
       z.object({
@@ -43,14 +50,35 @@ function groups(rows: ImportRow[]) {
   return [...grouped.values()];
 }
 
+function validationMessage(issue: z.core.$ZodIssue) {
+  const row = issue.path[1],
+    field = String(issue.path[2] ?? "");
+  const fields: Record<string, string> = {
+    sku: "SKU",
+    name: "nombre",
+    attributes: "variante",
+    price: "precio",
+    cost: "costo promedio",
+    initial_stock: "existencias",
+    minimum: "mínimo",
+    options: "opciones",
+  };
+  return typeof row === "number"
+    ? "Fila " +
+        (row + 1) +
+        ": " +
+        (issue.code === "custom"
+          ? issue.message
+          : "Revisa el campo " + (fields[field] ?? field) + ".")
+    : "Revisa la operación y la cantidad de filas (1 a 500).";
+}
+
 async function validateImport(db: Database, body: unknown) {
   const parsed = csvSchema.safeParse(body);
   if (!parsed.success)
     return {
       valid: false,
-      errors: parsed.error.issues.map(
-        (i) => `Fila ${Number(i.path[1]) + 1}: ${i.message}`,
-      ),
+      errors: parsed.error.issues.map(validationMessage),
       rows: [],
       product_count: 0,
     };
@@ -68,7 +96,9 @@ async function validateImport(db: Database, body: unknown) {
   for (const group of products) {
     const label = group[0].product_group;
     if (group.some((row) => row.name !== group[0].name))
-      errors.push("Los nombres de producto del grupo " + label + " deben coincidir.");
+      errors.push(
+        "Los nombres de producto del grupo " + label + " deben coincidir.",
+      );
     const descriptions = group.map((row) =>
       optionColumns(row.options, row.attributes),
     );
@@ -88,22 +118,99 @@ async function validateImport(db: Database, body: unknown) {
   };
 }
 
+const updateSchema = z.object({
+  mode: z.literal("update"),
+  rows: z
+    .array(
+      z
+        .object({
+          sku: text,
+          price: cents.optional(),
+          minimum: z.number().int().min(0).max(10000).optional(),
+        })
+        .strict(),
+    )
+    .min(1)
+    .max(500),
+});
+
+async function validateUpdates(db: Database, body: unknown) {
+  const parsed = updateSchema.safeParse(body);
+  const errors: string[] = [],
+    statements: PreparedStatement[] = [];
+  const seen = new Set<string>();
+  let updatedCount = 0;
+  if (!parsed.success)
+    errors.push(...parsed.error.issues.map(validationMessage));
+  else
+    for (const [index, row] of parsed.data.rows.entries()) {
+      const variant = await one(
+        db,
+        "SELECT id,version FROM variants WHERE sku=?",
+        row.sku,
+      );
+      if (!variant || seen.has(row.sku))
+        errors.push(
+          "Fila " + (index + 1) + ": SKU desconocido o repetido " + row.sku,
+        );
+      else if (row.price !== undefined || row.minimum !== undefined) {
+        updatedCount++;
+        statements.push(
+          guard(
+            db,
+            "EXISTS(SELECT 1 FROM variants WHERE id=? AND sku=? AND version=?)",
+            variant.id,
+            row.sku,
+            variant.version,
+          ),
+          sql(
+            db,
+            "UPDATE variants SET price=COALESCE(?,price),minimum=COALESCE(?,minimum),version=version+1 WHERE id=?",
+            row.price ?? null,
+            row.minimum ?? null,
+            variant.id,
+          ),
+        );
+      }
+      seen.add(row.sku);
+    }
+  if (!errors.length && !updatedCount)
+    errors.push(
+      "El lote solo contiene campos vacíos. Indica al menos un precio o mínimo.",
+    );
+  return {
+    valid: !errors.length,
+    errors,
+    product_count: updatedCount,
+    statements,
+  };
+}
+
 catalogImportRoutes.post("/imports/products/preview", async (c) => {
   authorize(c.get("user"), "finance");
-  return c.json(await validateImport(c.env.DB, await c.req.json()));
+  const body = await c.req.json();
+  if (body?.mode === "update") {
+    const { statements, ...result } = await validateUpdates(c.env.DB, body);
+    return c.json(result);
+  }
+  return c.json(await validateImport(c.env.DB, body));
 });
 
 catalogImportRoutes.post("/imports/products/commit", async (c) => {
   const user = c.get("user");
   authorize(user, "finance");
-  const body = await c.req.json(),
-    validation = await validateImport(c.env.DB, body);
+  const body = await c.req.json();
   const cached = await replay(c.env.DB, "import-products", key(c), body);
   if (cached) return c.json(cached);
+  const validation =
+    body?.mode === "update"
+      ? await validateUpdates(c.env.DB, body)
+      : await validateImport(c.env.DB, body);
   if (!validation.valid)
     throw new Problem(422, "IMPORT_INVALID", validation.errors.join("; "));
-  const statements: PreparedStatement[] = [];
-  for (const group of groups(validation.rows))
+  const statements: PreparedStatement[] =
+    "statements" in validation ? validation.statements : [];
+  for (const group of groups("rows" in validation ? validation.rows : []))
     statements.push(
       ...productStatements(
         c.env.DB,
@@ -121,9 +228,9 @@ catalogImportRoutes.post("/imports/products/commit", async (c) => {
   statements.push(
     sql(
       c.env.DB,
-      "INSERT INTO import_jobs VALUES(?,?,'COMPLETED',?,?)",
+      "INSERT INTO import_jobs VALUES(?,?,'COMPLETED',?,?,active_branch())",
       job,
-      validation.rows.length,
+      body.rows.length,
       user.id,
       now(),
     ),
@@ -134,7 +241,7 @@ catalogImportRoutes.post("/imports/products/commit", async (c) => {
       "import-products",
       key(c),
       body,
-      { id: job, count: validation.rows.length },
+      { id: job, count: body.rows.length },
       statements,
       user,
       c.get("requestId"),
@@ -149,7 +256,7 @@ catalogImportRoutes.get("/imports/products/history", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      "SELECT j.*,u.name AS actor FROM import_jobs j JOIN users u ON u.id=j.actor_id ORDER BY created_at DESC LIMIT 100",
+      "SELECT j.*,u.name AS actor FROM branch_import_jobs j JOIN users u ON u.id=j.actor_id ORDER BY created_at DESC LIMIT 100",
     ),
   );
 });

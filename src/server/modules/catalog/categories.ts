@@ -13,7 +13,7 @@ publicCategoryRoutes.get("/categories", async (c) =>
       c.env.DB,
       `SELECT c.id,c.name,COUNT(p.id) AS count,MIN(p.image_key) AS image_key
        FROM categories c JOIN products p ON p.category_id=c.id AND p.published=1 AND p.archived=0
-         AND EXISTS(SELECT 1 FROM variants v WHERE v.product_id=p.id AND v.active=1)
+         AND EXISTS(SELECT 1 FROM variants v JOIN catalog_availability a ON a.variant_id=v.id WHERE v.product_id=p.id AND v.active=1)
        GROUP BY c.id ORDER BY c.name`,
     ),
   ),
