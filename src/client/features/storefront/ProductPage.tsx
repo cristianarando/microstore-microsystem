@@ -1,3 +1,4 @@
+import { useApp } from "../../core/context";
 import { useState } from "react";
 import {
   Link,
@@ -12,7 +13,7 @@ import { ErrorBox, Loading, ProductArt } from "../../components";
 import { useShopTitle } from "./use-shop-title";
 import { VariantChooser } from "./VariantChooser";
 import { PurchaseControls } from "./PurchaseControls";
-import type { CartItem } from "./CartLines";
+import type { CartItem } from "../checkout/cart";
 import type { Offer, Variant } from "./shop-types";
 import { BackToCatalog, Crumbs, StockBadge } from "./ShopFrame";
 
@@ -23,6 +24,7 @@ export function ProductPage({
   cart: CartItem[];
   onAdd: (variant: Variant, quantity: number) => boolean;
 }) {
+  const { store } = useApp();
   const { slug = "" } = useParams(),
     location = useLocation();
   const id = slug.split("--").at(-1) ?? slug;
@@ -96,20 +98,22 @@ export function ProductPage({
               selected={variant}
               onSelect={selectVariant}
             />
-            <PurchaseControls
-              variant={variant}
-              cart={cart}
-              onAdd={onAdd}
-              onOfferChange={(offer) => {
-                if (
-                  offer.price === variant.price &&
-                  offer.available === variant.available
-                )
-                  return;
-                selectVariant(variant.id);
-                setOffers((previous) => ({ ...previous, [offer.id]: offer }));
-              }}
-            />
+            {store?.orders_enabled !== 0 && (
+              <PurchaseControls
+                variant={variant}
+                cart={cart}
+                onAdd={onAdd}
+                onOfferChange={(offer) => {
+                  if (
+                    offer.price === variant.price &&
+                    offer.available === variant.available
+                  )
+                    return;
+                  selectVariant(variant.id);
+                  setOffers((previous) => ({ ...previous, [offer.id]: offer }));
+                }}
+              />
+            )}
             <Link className="market-back" to="/como-comprar">
               Cómo comprar
             </Link>

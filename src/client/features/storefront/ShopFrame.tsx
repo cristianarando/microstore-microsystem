@@ -103,15 +103,17 @@ export function ShopHeader({
             <span>Buscar</span>
           </button>
         </form>
-        <Link
-          className="market-bag"
-          to="/carrito"
-          aria-label={`Mi bolsa, ${quantity} ${quantity === 1 ? "artículo" : "artículos"}`}
-        >
-          <ShoppingBag size={21} />
-          <span>Mi bolsa</span>
-          <b>{quantity}</b>
-        </Link>
+        {store?.orders_enabled !== 0 && (
+          <Link
+            className="market-bag"
+            to="/carrito"
+            aria-label={`Mi bolsa, ${quantity} ${quantity === 1 ? "artículo" : "artículos"}`}
+          >
+            <ShoppingBag size={21} />
+            <span>Mi bolsa</span>
+            <b>{quantity}</b>
+          </Link>
+        )}
       </div>
       <nav aria-label="Navegación de la tienda" className="market-nav">
         <div className="market-wrap">

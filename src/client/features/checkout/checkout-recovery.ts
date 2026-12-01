@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { api, isDefinitiveRejection, previousCheckoutKey } from "../../core/api";
+import {
+  api,
+  isDefinitiveRejection,
+  previousCheckoutKey,
+} from "../../core/api";
 
 type Attempt<T> = { id: string; body: T };
 const table = "pending";
@@ -69,7 +73,9 @@ export function useCheckoutRecovery<T>(
   useEffect(() => {
     let active = true;
     const channel =
-      typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(scope) : null;
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel(scope)
+        : null;
     notifier.current = channel;
     const reload = () =>
       restore<T>(scope, path)

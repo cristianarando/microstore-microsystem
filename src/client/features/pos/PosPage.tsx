@@ -1,58 +1,51 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Plus,
-  ShieldCheck,
-  ShoppingBag,
-  Wallet,
-} from "lucide-react";
-import { can, useApp } from "../../core/context";
-import { api } from "../../core/api";
+import { ArrowRight, ShieldCheck, ShoppingBag, Wallet } from "lucide-react";
+import { useApp } from "../../core/context";
+import { api, command, clientBranch } from "../../core/api";
 import { money } from "../../core/format";
 import { useData } from "../../core/hooks";
-import {
-  Button,
-  Empty,
-  ErrorBox,
-  Loading,
-  Modal,
-  PageHeading,
-  ProductArt,
-  SearchBox,
-} from "../../components";
-import { foldSearch, matchesVariant } from "../../../shared/product-search";
-import {
-  CartLines,
-  addItem,
-  remainingQuantity,
-  type CartItem,
-} from "../storefront/CartLines";
-import { readSavedCart } from "../storefront/saved-cart";
+import { Button, ErrorBox, Modal, PageHeading } from "../../components";
+import { CartLines } from "../checkout/CartLines";
+import { basket, addItem, type CartItem } from "../checkout/cart";
+import { readSavedCart } from "../checkout/saved-cart";
 import { OrderDetailModal } from "../orders";
-import { useCheckoutRecovery } from "./checkout-recovery";
+import { useCheckoutRecovery } from "../checkout/checkout-recovery";
 import { PosCheckout, type PosPayload } from "./PosCheckout";
-import { reconcileSale, type RegisterReview } from "./sale-review";
+import { reconcileSale, type RegisterReview } from "../checkout/sale-review";
+import { RegisterCatalog, type RegisterProduct } from "./RegisterCatalog";
+import { SaleReceipt } from "./SaleReceipt";
 
 export function PosPage() {
-  const { revision, refresh, user } = useApp(),
+  const { revision, refresh, user, store } = useApp(),
+    actorScope =
+      user.id +
+      (clientBranch() && clientBranch() !== "principal"
+        ? ":" + clientBranch()
+        : ""),
+    { data: held } = useData<any[]>("/pos/held", revision),
+    { data: customers } = useData<any[]>("/admin/customers", revision),
+    [ticketName, setTicketName] = useState(""),
+    [heldId, setHeldId] = useState(
+      sessionStorage.getItem("microstore-held:" + actorScope) ?? "",
+    ),
+    [customer, setCustomer] = useState(
+      sessionStorage.getItem("microstore-pos-customer:" + actorScope) ?? "",
+    ),
     {
       data: products,
       error,
       loading,
-    } = useData<any[]>("/admin/products", revision),
+    } = useData<RegisterProduct[]>("/admin/products", revision),
     { data: categories } = useData<any[]>("/admin/categories", revision),
     {
       data: cash,
       error: cashError,
       loading: cashLoading,
     } = useData("/admin/cash/current", revision),
-    [search, setSearch] = useState(""),
-    [category, setCategory] = useState(""),
     [cart, setCart] = useState<CartItem[]>(() =>
       readSavedCart(() =>
-        sessionStorage.getItem("microstore-pos-cart:" + user.id),
+        sessionStorage.getItem("microstore-pos-cart:" + actorScope),
       ),
     ),
     [review, setReview] = useState<RegisterReview | null>(null),
@@ -61,12 +54,18 @@ export function PosPage() {
     [section, setSection] = useState<"catalog" | "sale">("catalog"),
     [receipt, setReceipt] = useState<any>(() => {
       try {
-        const durable = localStorage.getItem("microstore-receipt:" + user.id);
+        const durable = localStorage.getItem(
+          "microstore-receipt:" + actorScope,
+        );
         if (durable) return JSON.parse(durable);
         const saved = JSON.parse(
           sessionStorage.getItem("microstore-last-receipt") ?? "null",
         );
-        return saved?.actor === user.id ? saved.result : null;
+        return saved?.actor === user.id &&
+          (saved.result?.branch_id ?? "principal") ===
+            (clientBranch() ?? "principal")
+          ? saved.result
+          : null;
       } catch {
         return null;
       }
@@ -76,13 +75,13 @@ export function PosPage() {
     submit: sendCheckout,
     error: recoveryError,
   } = useCheckoutRecovery<PosPayload>(
-    "microstore-pos-pending:" + user.id,
+    "microstore-pos-pending:" + actorScope,
     "/pos/checkout",
     user.id,
   );
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === "microstore-receipt:" + user.id) {
+      if (event.key === "microstore-receipt:" + actorScope) {
         setReceipt(event.newValue ? JSON.parse(event.newValue) : null);
       }
     };
@@ -91,12 +90,12 @@ export function PosPage() {
   }, [user.id]);
   useEffect(() => {
     sessionStorage.setItem(
-      "microstore-pos-cart:" + user.id,
+      "microstore-pos-cart:" + actorScope,
       JSON.stringify(cart),
     );
   }, [user.id, cart]);
   const dismissReceipt = () => {
-    localStorage.removeItem("microstore-receipt:" + user.id);
+    localStorage.removeItem("microstore-receipt:" + actorScope);
     sessionStorage.removeItem("microstore-last-receipt");
     setReceipt(null);
   };
@@ -128,33 +127,25 @@ export function PosPage() {
         setReview(latest);
       }
     } catch (e) {
-      setReviewMessage([conflict, (e as Error).message].filter(Boolean).join(" "));
+      setReviewMessage(
+        [conflict, (e as Error).message].filter(Boolean).join(" "),
+      );
       refresh();
     } finally {
       setReviewing(false);
     }
   }
+  useEffect(() => {
+    sessionStorage.setItem("microstore-held:" + actorScope, heldId);
+  }, [actorScope, heldId]);
+  useEffect(() => {
+    sessionStorage.setItem("microstore-pos-customer:" + actorScope, customer);
+  }, [actorScope, customer]);
   const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
   const current = cash?.current,
-    subtotal = cart.reduce((s, i) => s + i.expected_price * i.quantity, 0),
-    words = foldSearch(search.trim()).split(/\s+/),
-    items =
-      products?.filter(
-        (p) =>
-          p.active &&
-          matchesVariant(words, p) &&
-          (!category || p.category_id === category),
-      ) ?? [];
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => {
-      if (e.key === "F2") {
-        e.preventDefault();
-        document.querySelector<HTMLInputElement>(".pos-search input")?.focus();
-      }
-    };
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, []);
+    subtotal = cart.reduce((s, i) => s + i.expected_price * i.quantity, 0);
+  if (store?.pos_enabled === 0 && !restored)
+    return <p>El punto de venta está deshabilitado.</p>;
   return (
     <>
       <PageHeading
@@ -198,76 +189,13 @@ export function PosPage() {
         </button>
       </nav>
       <div className="pos-layout" data-section={section} inert={reviewing}>
-        <section className="pos-catalog">
-          <div className="pos-search">
-            <SearchBox
-              value={search}
-              onChange={setSearch}
-              placeholder="Buscar nombre, SKU o código de barras (F2)…"
-            />
-          </div>
-          <div className="category-filters">
-            <button
-              className={!category ? "active" : ""}
-              aria-pressed={!category}
-              onClick={() => setCategory("")}
-            >
-              Todos los productos
-            </button>
-            {categories?.map((c) => (
-              <button
-                key={c.id}
-                className={category === c.id ? "active" : ""}
-                aria-pressed={category === c.id}
-                onClick={() => setCategory(c.id)}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-          {loading ? (
-            <Loading />
-          ) : items.length ? (
-            <div className="pos-products">
-              {items.map((p) => (
-                <button
-                  className="pos-product"
-                  key={p.id}
-                  disabled={remainingQuantity(cart, p) === 0}
-                  onClick={() => setCart((items) => addItem(items, p))}
-                >
-                  <ProductArt product={p} />
-                  <div>
-                    <strong>{p.name}</strong>
-                    <small>{p.attributes}</small>
-                    <div>
-                      <b>{money(p.price)}</b>
-                      <span className={p.available <= p.minimum ? "low" : ""}>
-                        {p.available <= 0
-                          ? "Agotado"
-                          : remainingQuantity(cart, p) === 0
-                            ? "Máximo en la venta"
-                            : remainingQuantity(cart, p) + " disponibles"}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="add-product">
-                    <Plus size={15} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Empty
-              title="No encontramos productos"
-              description={
-                can(user, "finance")
-                  ? "Prueba otra búsqueda o añade productos al catálogo."
-                  : "Prueba con el nombre, la variante o el SKU."
-              }
-            />
-          )}
-        </section>
+        <RegisterCatalog
+          products={products ?? []}
+          categories={categories ?? []}
+          loading={loading}
+          cart={cart}
+          add={(variant) => setCart((items) => addItem(items, variant))}
+        />
         <aside className="pos-cart">
           <div className="pos-cart-heading">
             <div>
@@ -284,13 +212,85 @@ export function PosPage() {
               </button>
             )}
           </div>
-          <div className="cart-customer">
-            <span className="avatar small">CO</span>
-            <div>
-              <strong>Cliente ocasional</strong>
-              <small>Venta presencial</small>
-            </div>
-          </div>
+          <label>
+            Cliente de la venta
+            <select
+              value={customer}
+              onChange={(e) => setCustomer(e.target.value)}
+            >
+              <option value="">Cliente ocasional</option>
+              {customers?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!heldId && cart.length > 0 && (
+            <details>
+              <summary>Poner ticket en espera</summary>
+              <label>
+                Nombre del ticket
+                <input
+                  value={ticketName}
+                  onChange={(e) => setTicketName(e.target.value)}
+                  maxLength={200}
+                />
+              </label>
+              <Button
+                disabled={!ticketName.trim()}
+                onClick={async () => {
+                  try {
+                    await command("/pos/held", {
+                      name: ticketName.trim(),
+                      items: basket(cart),
+                      ...(customer ? { customer_id: customer } : {}),
+                    });
+                    setCart([]);
+                    setCustomer("");
+                    setTicketName("");
+                    refresh();
+                  } catch (e) {
+                    setReviewMessage((e as Error).message);
+                  }
+                }}
+              >
+                Pausar ticket
+              </Button>
+            </details>
+          )}
+          {!cart.length &&
+            held?.map((t) => (
+              <Button
+                key={t.id}
+                variant="secondary"
+                onClick={() => {
+                  const lines = t.items.map((line: CartItem) => {
+                    const p = products?.find((p) => p.id === line.variant_id);
+                    return {
+                      ...line,
+                      name: p?.name ?? "Producto retirado",
+                      attributes: p?.attributes ?? "",
+                      sku: p?.sku ?? "",
+                      available: p?.available ?? 0,
+                      image_key: p?.image_key,
+                    };
+                  });
+                  setCart(lines);
+                  setCustomer(t.customer_id ?? "");
+                  setHeldId(t.id);
+                  setTicketName(t.name);
+                }}
+              >
+                Retomar {t.name}
+              </Button>
+            ))}
+          {heldId && (
+            <p>
+              Ticket en espera ·{" "}
+              {ticketName || held?.find((t) => t.id === heldId)?.name}
+            </p>
+          )}
           {cart.length ? (
             <CartLines items={cart} setItems={setCart} />
           ) : (
@@ -359,6 +359,8 @@ export function PosPage() {
             <Button
               onClick={() => {
                 setCart([]);
+                setHeldId("");
+                setCustomer("");
                 setConfirmClear(false);
                 setReviewMessage("");
               }}
@@ -391,53 +393,42 @@ export function PosPage() {
           }}
           onClose={() => setReview(null)}
           onSend={(payload) =>
-            sendCheckout<any>(payload, (result) => {
-              localStorage.setItem(
-                "microstore-receipt:" + user.id,
-                JSON.stringify(result),
-              );
-              setReview(null);
-              setSection("catalog");
-              setReviewMessage("");
-              setCart([]);
-              sessionStorage.removeItem("microstore-pos-cart:" + user.id);
-              sessionStorage.removeItem("microstore-last-receipt");
-              setReceipt(result);
-              refresh();
-            })
+            sendCheckout<any>(
+              {
+                ...payload,
+                ...(heldId ? { held_id: heldId } : {}),
+                ...(customer ? { customer_id: customer } : {}),
+              },
+              (result) => {
+                localStorage.setItem(
+                  "microstore-receipt:" + actorScope,
+                  JSON.stringify(result),
+                );
+                setReview(null);
+                setSection("catalog");
+                setReviewMessage("");
+                setCart([]);
+                setHeldId("");
+                setCustomer("");
+                sessionStorage.removeItem("microstore-pos-cart:" + actorScope);
+                sessionStorage.removeItem("microstore-last-receipt");
+                setReceipt(result);
+                refresh();
+              },
+            )
           }
         />
       )}
       {receipt && !receipt.detail && !restored && !review && (
-        <Modal title="Venta registrada" onClose={dismissReceipt}>
-          <div className="sale-success">
-            <CheckCircle2 size={50} />
-            <h2>¡Listo! Una venta más.</h2>
-            <strong>{money(receipt.total)}</strong>
-            <p>{receipt.code}</p>
-            {receipt.change > 0 && (
-              <div className="notice">
-                Vuelto: <strong>{money(receipt.change)}</strong>
-              </div>
-            )}
-            <p>El cobro y la salida de inventario quedaron registrados.</p>
-            <p className="info-note">
-              COMPROBANTE COMERCIAL — NO VÁLIDO COMO FACTURA
-            </p>
-            <Button
-              onClick={() => {
-                const id = receipt.id;
-                dismissReceipt();
-                setReceipt({ detail: id });
-              }}
-            >
-              Ver comprobante
-            </Button>
-            <Button variant="secondary" onClick={dismissReceipt}>
-              Nueva venta
-            </Button>
-          </div>
-        </Modal>
+        <SaleReceipt
+          receipt={receipt}
+          onClose={dismissReceipt}
+          onView={() => {
+            const id = receipt.id;
+            dismissReceipt();
+            setReceipt({ detail: id });
+          }}
+        />
       )}
       {receipt?.detail && (
         <OrderDetailModal id={receipt.detail} onClose={dismissReceipt} />

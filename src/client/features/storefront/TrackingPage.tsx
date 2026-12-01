@@ -123,7 +123,10 @@ export function TrackingPage() {
                   (data.delivery_zone_name
                     ? ` · ${data.delivery_zone_name}`
                     : "")}{" "}
-              · {date(data.created_at)}
+              · {date(data.created_at)} · {data.branch_name}
+              {data.delivery_type === "PICKUP" && data.branch_address
+                ? " · " + data.branch_address
+                : ""}
             </p>
             {!!data.paid && (
               <p className="notice success">

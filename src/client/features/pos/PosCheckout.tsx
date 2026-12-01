@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { can, useApp } from "../../core/context";
-import {
-  type ApiError,
-  isDefinitiveRejection,
-} from "../../core/api";
+import { type ApiError, isDefinitiveRejection } from "../../core/api";
 import { money, toCents } from "../../core/format";
 import { Button, ErrorBox, Field, Modal, MoneyInput } from "../../components";
-import { basket, type CartItem } from "../storefront/CartLines";
-import type { RegisterReview } from "./sale-review";
+import { basket, type CartItem } from "../checkout/cart";
+import type { RegisterReview } from "../checkout/sale-review";
 
 export type PosPayload = {
+  held_id?: string;
+  customer_id?: string;
+  payments?: { method: string; amount: number; verified: boolean }[];
   session_id: string;
   items: ReturnType<typeof basket>;
   method: string;
@@ -40,12 +40,20 @@ export function PosCheckout({
     store = review.methods,
     [method, setMethod] = useState(
       () =>
-        restored?.method ??
+        (restored?.payments ? "MIXED" : restored?.method) ??
         (store?.payment_cash !== 0
           ? "CASH"
           : store?.payment_qr !== 0
             ? "BANK_QR"
             : "BANK_TRANSFER"),
+    ),
+    [parts, setParts] = useState<Record<string, string>>(() =>
+      Object.fromEntries(
+        (restored?.payments ?? []).map((p) => [
+          p.method,
+          String(p.amount / 100),
+        ]),
+      ),
     ),
     [received, setReceived] = useState(
       restored ? String(restored.received / 100) : "",
@@ -83,6 +91,33 @@ export function PosCheckout({
     BANK_QR: "payment_qr",
     BANK_TRANSFER: "payment_transfer",
   } as const;
+  let split: NonNullable<PosPayload["payments"]> = [];
+  let splitError = "";
+  if (method === "MIXED") {
+    try {
+      split = Object.entries(parts)
+        .filter(([, v]) => v.trim())
+        .map(([method, value]) => ({
+          method,
+          amount: toCents(value),
+          verified: method === "CASH" || verified,
+        }))
+        .filter((p) => p.amount > 0);
+      if (
+        split.length < 2 ||
+        split.reduce((sum, p) => sum + p.amount, 0) !== net
+      )
+        splitError = "Distribuye el total entre al menos dos medios.";
+    } catch {
+      splitError = "Revisa los importes por medio.";
+    }
+  }
+  const cashDue =
+    method === "MIXED"
+      ? (split.find((p) => p.method === "CASH")?.amount ?? 0)
+      : method === "CASH"
+        ? net
+        : 0;
   return (
     <Modal
       title="Cobrar y finalizar"
@@ -102,8 +137,19 @@ export function PosCheckout({
             const payload = locked ?? {
               session_id: review.session_id,
               items: basket(items),
-              method,
-              received: method === "CASH" ? toCents(received || "0") : 0,
+              method: method === "MIXED" ? split[0].method : method,
+              ...(method === "MIXED"
+                ? {
+                    payments: split.map((p) => ({
+                      ...p,
+                      ...(p.method !== "CASH" && f.get("reference_" + p.method)
+                        ? { reference: String(f.get("reference_" + p.method)) }
+                        : {}),
+                    })),
+                  }
+                : {}),
+              received:
+                method === "CASH" || cashDue > 0 ? toCents(received || "0") : 0,
               discount: toCents(discount || "0"),
               verified: method !== "CASH" && verified,
               reference: String(f.get("reference") ?? ""),
@@ -154,7 +200,38 @@ export function PosCheckout({
                   {v}
                 </button>
               ))}
+            {Object.values(store).filter(Boolean).length > 1 && (
+              <button
+                type="button"
+                aria-pressed={method === "MIXED"}
+                onClick={() => {
+                  setMethod("MIXED");
+                  setVerified(false);
+                }}
+              >
+                Pago combinado
+              </button>
+            )}
           </div>
+          {method === "MIXED" &&
+            Object.entries({
+              CASH: "Efectivo",
+              BANK_QR: "QR",
+              BANK_TRANSFER: "Transferencia",
+            })
+              .filter(([key]) => store[flags[key as keyof typeof flags]])
+              .map(([key, label]) => (
+                <Field key={key} label={label + " (Bs)"}>
+                  <MoneyInput
+                    required={false}
+                    name={"split_" + key}
+                    value={parts[key] ?? ""}
+                    onChange={(e) =>
+                      setParts({ ...parts, [key]: e.target.value })
+                    }
+                  />
+                </Field>
+              ))}
           {can(user, "finance") && (
             <Field label="Descuento autorizado (Bs)">
               <MoneyInput
@@ -164,7 +241,7 @@ export function PosCheckout({
               />
             </Field>
           )}
-          {method === "CASH" ? (
+          {(method === "CASH" || cashDue > 0) && (
             <>
               <Field label="Efectivo recibido">
                 <MoneyInput
@@ -175,24 +252,42 @@ export function PosCheckout({
                 />
               </Field>
               <div className="change-row">
-                <span>{cash >= net ? "Vuelto" : "Falta recibir"}</span>
-                <strong>{money(Math.abs(cash - net))}</strong>
+                <span>{cash >= cashDue ? "Vuelto" : "Falta recibir"}</span>
+                <strong>{money(Math.abs(cash - cashDue))}</strong>
               </div>
             </>
-          ) : (
+          )}
+          {method !== "CASH" && (
             <>
               <p className="notice">
                 Verifica el abono en tu banca antes de finalizar. Elegir este
                 método no confirma el pago.
               </p>
-              <Field label="Referencia bancaria (opcional)">
-                <input
-                  key={method}
-                  name="reference"
-                  defaultValue={restored?.reference ?? ""}
-                  maxLength={100}
-                />
-              </Field>
+              {method === "MIXED" ? (
+                split
+                  .filter((p) => p.method !== "CASH")
+                  .map((p) => (
+                    <Field
+                      key={p.method}
+                      label={
+                        "Referencia " +
+                        (p.method === "BANK_QR" ? "QR" : "transferencia") +
+                        " (opcional)"
+                      }
+                    >
+                      <input name={"reference_" + p.method} maxLength={100} />
+                    </Field>
+                  ))
+              ) : (
+                <Field label="Referencia bancaria (opcional)">
+                  <input
+                    key={method}
+                    name="reference"
+                    defaultValue={restored?.reference ?? ""}
+                    maxLength={100}
+                  />
+                </Field>
+              )}
               <label className="checkbox">
                 <input
                   type="checkbox"
@@ -206,7 +301,7 @@ export function PosCheckout({
             </>
           )}
         </fieldset>
-        <ErrorBox message={error || inputError} />
+        <ErrorBox message={error || inputError || splitError} />
         <Button
           type="submit"
           busy={busy}
@@ -214,6 +309,8 @@ export function PosCheckout({
             !navigator.onLine ||
             (!locked &&
               (discInvalid ||
+                !!splitError ||
+                (cashDue > 0 && (cashInvalid || cash < cashDue)) ||
                 net < 0 ||
                 (method === "CASH"
                   ? !received || cashInvalid || cash < net

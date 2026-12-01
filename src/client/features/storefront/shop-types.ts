@@ -1,3 +1,5 @@
+import type { CartVariant } from "../checkout/cart";
+
 export type Category = {
   id: string;
   name: string;
@@ -20,16 +22,13 @@ export type Product = {
 
 export type Selection = { items: Product[]; total: number; has_more: boolean };
 
-export type Offer = { id: string; available: number; price: number };
+export type { Offer } from "../checkout/cart";
 
-export type Variant = Offer & {
+export type Variant = CartVariant & {
+  counted?: number;
   options?: import("../../../shared/variant-options").VariantOption[];
   product_id: string;
-  name: string;
   description: string;
-  image_key: string | null;
-  attributes: string;
-  sku: string;
 };
 
 export type OrderResult = {

@@ -1,4 +1,4 @@
-import type { CartItem } from "./CartLines";
+import type { CartItem } from "./cart";
 
 export function readSavedCart(
   read: () => string | null,

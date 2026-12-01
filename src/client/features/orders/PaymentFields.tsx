@@ -87,7 +87,9 @@ export function printReceipt(o: any, store?: any) {
     node.appendChild(el);
   };
   if (store?.name) add("h2", store.name);
-  if (store?.address) add("p", store.address);
+  if (o.branch_name) add("p", o.branch_name);
+  if (o.branch_address || store?.address)
+    add("p", o.branch_address ?? store.address);
   add("h2", "COMPROBANTE COMERCIAL");
   add("strong", "NO VÁLIDO COMO FACTURA");
   add("p", o.code + " · " + date(o.created_at));
@@ -97,13 +99,31 @@ export function printReceipt(o: any, store?: any) {
       `${i.quantity} × ${i.name} (${i.attributes}) — ${money(i.quantity * i.unit_price - i.line_discount)}`,
     ),
   );
-  if (o.delivery_type === "DELIVERY") add("p", "Delivery: " + money(o.delivery_fee));
+  if (o.delivery_type === "DELIVERY")
+    add("p", "Delivery: " + money(o.delivery_fee));
   if (o.discount > 0) add("p", "Descuento: " + money(o.discount));
   add("h3", "Total: " + money(o.total));
-  if (o.payment) add("p", "Pago · " + labels[o.payment.method]);
+  if (o.exchange)
+    add(
+      "p",
+      "Crédito por cambio del ticket " +
+        o.exchange.original_code +
+        " · " +
+        money(o.exchange.credit),
+    );
+  for (const p of o.payments ?? (o.payment ? [o.payment] : []))
+    add("p", labels[p.method] + " · " + money(p.amount));
   if (o.cash_received != null) {
     add("p", "Efectivo recibido: " + money(o.cash_received));
-    add("p", "Vuelto: " + money(o.cash_received - o.total));
+    add(
+      "p",
+      "Vuelto: " +
+        money(
+          o.cash_received -
+            (o.payments?.find((p: any) => p.method === "CASH")?.amount ??
+              o.total),
+        ),
+    );
   }
   add("p", "Gracias por tu compra.");
   document.body.appendChild(node);

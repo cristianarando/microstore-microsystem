@@ -1,5 +1,5 @@
 import { money } from "../../core/format";
-import type { CartItem } from "../storefront/CartLines";
+import type { CartItem } from "./cart";
 
 export type RegisterReview = {
   session_id: string;

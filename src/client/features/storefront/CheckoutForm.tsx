@@ -14,8 +14,8 @@ import {
   Form,
   type ChoiceOption,
 } from "../../components";
-import { reconcileSale } from "../pos/sale-review";
-import { basket, type CartItem } from "./CartLines";
+import { reconcileSale } from "../checkout/sale-review";
+import { basket, type CartItem } from "../checkout/cart";
 import type { Offer } from "./shop-types";
 import type { OrderRequest } from "./use-order-submission";
 
@@ -37,6 +37,7 @@ export function CheckoutForm({
   const [type, setType] = useState(
       store?.pickup_enabled === 0 ? "DELIVERY" : "PICKUP",
     ),
+    [pickup, setPickup] = useState(""),
     [zone, setZone] = useState(""),
     [confirmed, setQuote] = useState<{
       signature: string;
@@ -62,9 +63,14 @@ export function CheckoutForm({
     )
       setType("PICKUP");
   }, [store?.pickup_enabled, store?.delivery_enabled, zones]);
+  const pickups = (store?.branches ?? []).filter((b: any) => b.pickup_enabled);
+  const pickupId = pickups.length === 1 ? pickups[0].id : pickup;
   const signature = JSON.stringify({
     items: basket(cart),
     delivery_type: type,
+    ...(type === "PICKUP" && pickupId && pickups.length > 1
+      ? { branch_id: pickupId }
+      : {}),
     ...(type === "DELIVERY" ? { zone_id: zone } : {}),
   });
   const quantityUnavailable = cart.some(
@@ -158,6 +164,9 @@ export function CheckoutForm({
             phone,
           },
           delivery_type: type,
+          ...(type === "PICKUP" && pickupId && pickups.length > 1
+            ? { branch_id: pickupId }
+            : {}),
           expected_fee: quote.delivery_fee,
           ...(type === "DELIVERY" ? { zone_id: zone } : {}),
           address: type === "DELIVERY" ? address : "",
@@ -200,6 +209,22 @@ export function CheckoutForm({
           />
         </Field>
       </div>
+      {type === "PICKUP" && pickups.length > 1 && (
+        <Field label="Sucursal de retiro">
+          <select
+            value={pickup}
+            onChange={(e) => setPickup(e.target.value)}
+            required
+          >
+            <option value="">Elige tu sucursal</option>
+            {pickups.map((b: any) => (
+              <option key={b.id} value={b.id}>
+                {b.name} · {b.address}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <ChoiceCards
         label="¿Cómo prefieres recibirlo?"
         name="fulfillment_mode"

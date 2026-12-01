@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CartItem } from "./CartLines";
-import { readSavedCart } from "./saved-cart";
+import type { CartItem } from "../checkout/cart";
+import { readSavedCart } from "../checkout/saved-cart";
 
 const storageKey = "microstore-cart";
 

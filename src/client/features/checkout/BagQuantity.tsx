@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { MAX_LINE_QUANTITY } from "../../../shared/cart-limits";
-import type { CartItem } from "./CartLines";
+import type { CartItem } from "./cart";
 
 export function BagQuantity({
   item,

@@ -5,7 +5,8 @@ import { useApp } from "../../core/context";
 import { useData } from "../../core/hooks";
 import { Empty, ErrorBox, Form } from "../../components";
 import { useShopTitle } from "./use-shop-title";
-import { CartLines, addItem } from "./CartLines";
+import { PublicCartLines } from "./PublicCartLines";
+import { addItem } from "../checkout/cart";
 import { useShoppingBag } from "./use-shopping-bag";
 import { CheckoutForm } from "./CheckoutForm";
 import { useOrderSubmission } from "./use-order-submission";
@@ -169,6 +170,32 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
     />
   );
   if (
+    store?.catalog_enabled === 0 &&
+    !location.pathname.startsWith("/pedido/") &&
+    !(pending && location.pathname === "/carrito")
+  ) {
+    return (
+      <main className="market-wrap market-page">
+        <h1>Catálogo deshabilitado</h1>
+        <p>Los pedidos online nuevos están pausados.</p>
+        <ErrorBox message={rejection} />
+        {confirmation}
+        {pending && (
+          <p>
+            <Link to="/carrito">Verificar mi pedido</Link>
+          </p>
+        )}
+        <Link to="/admin">Administración</Link>
+      </main>
+    );
+  }
+  if (
+    store?.orders_enabled === 0 &&
+    location.pathname === "/carrito" &&
+    !pending
+  )
+    return <Navigate replace to="/catalogo" />;
+  if (
     location.pathname === "/" &&
     ["#contacto", "#categorias"].includes(location.hash)
   )
@@ -285,7 +312,7 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
                   ) : cart.length > 0 ? (
                     <div className="bag-layout">
                       <section aria-label="Artículos en tu bolsa">
-                        <CartLines items={cart} setItems={update} publicBag />
+                        <PublicCartLines items={cart} setItems={update} />
                         <Link to="/catalogo" className="market-back">
                           Seguir comprando
                         </Link>

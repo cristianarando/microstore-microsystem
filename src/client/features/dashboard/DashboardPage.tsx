@@ -77,10 +77,12 @@ export function DashboardPage() {
               : "Tu espacio está listo. Registra una venta o comparte tu tienda para comenzar."}
           </p>
         </div>
-        <Link to={r.pending ? "/admin/pedidos" : "/pos"}>
-          {r.pending ? "Ver pedidos" : "Ir al punto de venta"}
-          <ArrowRight size={17} />
-        </Link>
+        {(r.pending > 0 || store?.pos_enabled !== 0) && (
+          <Link to={r.pending ? "/admin/pedidos" : "/pos"}>
+            {r.pending ? "Ver pedidos" : "Ir al punto de venta"}
+            <ArrowRight size={17} />
+          </Link>
+        )}
       </div>
       <div className="stats-grid">
         <Stat
@@ -144,9 +146,11 @@ export function DashboardPage() {
               <ChartNoAxesCombined size={32} />
               <strong>Tu próxima venta empieza aquí</strong>
               <span>Cuando completes una venta, verás su actividad.</span>
-              <Link to="/pos" className="subtle-link">
-                Registrar primera venta <ArrowRight size={16} />
-              </Link>
+              {store?.pos_enabled !== 0 && (
+                <Link to="/pos" className="subtle-link">
+                  Registrar primera venta <ArrowRight size={16} />
+                </Link>
+              )}
             </div>
           )}
         </Panel>

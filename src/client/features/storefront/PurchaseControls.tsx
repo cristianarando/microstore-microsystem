@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Minus, Plus, ShoppingBag } from "lucide-react";
 import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "../../../shared/cart-limits";
 import { api } from "../../core/api";
-import { remainingQuantity, type CartItem } from "./CartLines";
+import { remainingQuantity, type CartItem } from "../checkout/cart";
 import type { Offer, Variant } from "./shop-types";
 
 export function PurchaseControls({
@@ -113,6 +113,8 @@ export function PurchaseControls({
       remaining +
       (remaining === 1 ? " unidad más." : " unidades más.");
 
+  if (variant.counted === 0 && variant.available > 0 && !inBag)
+    stock = "Disponible sin conteo de unidades.";
   return (
     <form
       className="purchase-controls"

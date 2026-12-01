@@ -1,3 +1,4 @@
+import { branchUrl } from "../../core/api";
 import { useState } from "react";
 import {
   ChartNoAxesCombined,
@@ -25,6 +26,7 @@ export function ReportsPage() {
   const { revision, user } = useApp(),
     [start, setStart] = useState(today().slice(0, 7) + "-01"),
     [end, setEnd] = useState(today()),
+    [all, setAll] = useState(false),
     [resource, setResource] = useState("orders");
 
   const validDates = isoDate.test(start) && isoDate.test(end) && start <= end;
@@ -40,7 +42,13 @@ export function ReportsPage() {
     error,
     loading,
   } = useData(
-    validDates ? "/admin/reports?start=" + start + "&end=" + end : null,
+    validDates
+      ? "/admin/reports?start=" +
+          start +
+          "&end=" +
+          end +
+          (all ? "&consolidated=1" : "")
+      : null,
     revision,
   );
 
@@ -64,6 +72,16 @@ export function ReportsPage() {
               value={end}
               onChange={(e) => setEnd(e.target.value)}
             />
+            {user?.role === "OWNER" && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={all}
+                  onChange={(e) => setAll(e.target.checked)}
+                />
+                Todas las sucursales
+              </label>
+            )}
           </>
         }
       />
@@ -94,7 +112,7 @@ export function ReportsPage() {
                 label="Margen bruto estimado"
                 value={
                   r.unknown_cost || r.returned_unknown
-                    ? "Costo no determinado"
+                    ? "Margen incompleto · falta costo"
                     : money(
                         r.sales -
                           r.delivery -
@@ -257,7 +275,7 @@ export function ReportsPage() {
             </select>
             <a
               className="button secondary"
-              href={"/api/v1/admin/exports/" + resource}
+              href={branchUrl("/api/v1/admin/exports/" + resource)}
               download
             >
               <Download size={16} />
@@ -265,7 +283,9 @@ export function ReportsPage() {
             </a>
             <a
               className="button secondary"
-              href={"/api/v1/admin/exports/" + resource + "?format=csv"}
+              href={branchUrl(
+                "/api/v1/admin/exports/" + resource + "?format=csv",
+              )}
               download
             >
               <Download size={16} />

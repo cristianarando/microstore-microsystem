@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api } from "../../core/api";
-import type { CartItem } from "./CartLines";
+import type { CartItem } from "../checkout/cart";
 import type { Offer } from "./shop-types";
 
 export function useBagAvailability(

@@ -80,7 +80,9 @@ export function CashPage() {
                 <Plus size={16} />
                 Movimiento manual
               </Button>
-              <Button onClick={() => openCloseModal(current)}>Cerrar caja</Button>
+              <Button onClick={() => openCloseModal(current)}>
+                Cerrar caja
+              </Button>
             </>
           ) : (
             <Button
@@ -183,7 +185,16 @@ export function CashPage() {
         >
           {sessions?.map((s) => (
             <tr key={s.id}>
-              <td>{s.register_name}</td>
+              <td>
+                {s.register_name}
+                {Object.entries(JSON.parse(s.tender_totals ?? "{}")).map(
+                  ([method, amount]) => (
+                    <small key={method}>
+                      {labels[method]} · {money(Number(amount))}{" "}
+                    </small>
+                  ),
+                )}
+              </td>
               <td data-label="Cajero">{s.cashier}</td>
               <td data-label="Apertura">{date(s.opened_at)}</td>
               <td data-label="Estado">{s.closed_at ? "Cerrada" : "Abierta"}</td>
@@ -309,6 +320,15 @@ export function CashPage() {
             <strong>{money(expectedBalance)}</strong>. Cuenta el efectivo físico
             antes de cerrar.
           </p>
+          <div aria-label="Cobros del punto de venta por medio">
+            {Object.entries(JSON.parse(closing?.tender_totals ?? "{}")).map(
+              ([method, amount]) => (
+                <p key={method}>
+                  Cobros POS · {labels[method]} · {money(Number(amount))}
+                </p>
+              ),
+            )}
+          </div>
           <Form
             submit="Confirmar cierre"
             submitDisabled={!closing || !!closing.closed_at}

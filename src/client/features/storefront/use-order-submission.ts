@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { isDefinitiveRejection } from "../../core/api";
-import { useCheckoutRecovery } from "../pos/checkout-recovery";
+import { useCheckoutRecovery } from "../checkout/checkout-recovery";
 import type { OrderResult } from "./shop-types";
-import type { basket } from "./CartLines";
+import type { basket } from "../checkout/cart";
 
 export type OrderRequest = {
   items: ReturnType<typeof basket>;

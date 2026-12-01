@@ -1,70 +1,9 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { ProductArt } from "../../components";
 import { money } from "../../core/format";
-import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "../../../shared/cart-limits";
-import type { Variant } from "./shop-types";
-import { useBagAvailability } from "./use-bag-availability";
+import { MAX_LINE_QUANTITY } from "../../../shared/cart-limits";
 import { BagQuantity } from "./BagQuantity";
-
-export type CartItem = {
-  variant_id: string;
-  quantity: number;
-  expected_price: number;
-  name: string;
-  attributes: string;
-  available: number;
-  image_key?: string | null;
-  sku: string;
-};
-
-export function remainingQuantity(
-  cart: CartItem[],
-  p: Pick<Variant, "id" | "available">,
-) {
-  const existing = cart.find((item) => item.variant_id === p.id);
-  if (!existing && cart.length >= MAX_CART_LINES) return 0;
-  return Math.max(
-    0,
-    Math.min(p.available, MAX_LINE_QUANTITY) - (existing?.quantity ?? 0),
-  );
-}
-
-export function addItem(cart: CartItem[], p: Variant, quantity = 1) {
-  if (
-    !Number.isSafeInteger(quantity) ||
-    quantity < 1 ||
-    quantity > remainingQuantity(cart, p)
-  )
-    return cart;
-  const existing = cart.find((item) => item.variant_id === p.id);
-  if (existing)
-    return cart.map((i) =>
-      i === existing
-        ? { ...i, available: p.available, quantity: i.quantity + quantity }
-        : i,
-    );
-  return [
-    ...cart,
-    {
-      variant_id: p.id,
-      quantity,
-      expected_price: p.price,
-      name: p.name,
-      attributes: p.attributes,
-      available: p.available,
-      image_key: p.image_key,
-      sku: p.sku,
-    },
-  ];
-}
-
-export function basket(cart: CartItem[]) {
-  return cart.map(({ variant_id, quantity, expected_price }) => ({
-    variant_id,
-    quantity,
-    expected_price,
-  }));
-}
+import type { CartItem } from "./cart";
 
 export function CartLines({
   items,
@@ -75,12 +14,6 @@ export function CartLines({
   setItems: (change: (items: CartItem[]) => CartItem[]) => void;
   publicBag?: boolean;
 }) {
-  useBagAvailability(
-    publicBag && items.length
-      ? JSON.stringify(items.map((i) => i.variant_id))
-      : "",
-    setItems,
-  );
   return (
     <div className="cart-lines">
       {items.map((i) => (
