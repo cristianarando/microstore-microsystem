@@ -694,7 +694,15 @@ describe("Inventory, orders, payments and cash on persistent SQLite", () => {
       const triggers = (await target.prepare("SELECT name,sql FROM sqlite_schema WHERE type='trigger' ORDER BY rowid").all<{name:string;sql:string}>()).results;
       await target.batch(triggers.map(({name}) => target.prepare("DROP TRIGGER " + name)));
       const tables = (await target.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'store_migrations' ORDER BY rowid").all<{name:string}>()).results.map(row => row.name);
-      for (const table of tables) {
+      await target.prepare("DELETE FROM branches").run();
+      for (const table of [
+        "branches",
+        "users",
+        "cash_sessions",
+        ...tables.filter(
+          (t) => !["branches", "users", "cash_sessions"].includes(t),
+        ),
+      ]) {
         if (
           [
             "sessions",
@@ -779,7 +787,10 @@ it("links repeat contacts, snapshots the delivery zone and refuses a retired var
   const variant = await product(4, 900);
   const zone = crypto.randomUUID();
   await db.prepare("UPDATE store_config SET delivery_enabled=1 WHERE id=1").run();
-  await db.prepare("INSERT INTO delivery_zones VALUES(?,?,?,1)").bind(zone, "Centro original", 300).run();
+  await db
+    .prepare("INSERT INTO delivery_zones(id,name,fee,active) VALUES(?,?,?,1)")
+    .bind(zone, "Centro original", 300)
+    .run();
   const payload = {
     items: [{ variant_id: variant.id, quantity: 1, expected_price: 900 }],
     customer: { name: "Prueba Recurrente", phone: "71005566" },

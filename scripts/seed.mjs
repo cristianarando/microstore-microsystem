@@ -22,8 +22,8 @@ const q = (value) => "'" + String(value).replaceAll("'", "''") + "'",
 const statements = [
   `INSERT INTO users VALUES('demo-owner','Gabriela Flores','demo@microstore.local',${q(password)},'OWNER',1,${q(time)})`,
   `INSERT INTO store_config(id,primary_color,name,whatsapp,address,hours,privacy,terms) VALUES(1,'#171717','Casa Norte','59170000000','Av. Montenegro, San Miguel, La Paz','Lun–Sáb · 09:00 a 19:00','Datos de demostración. En una instalación real, el comercio configura sus condiciones de privacidad.','Demostración local. Las solicitudes se confirman por el comercio; los pagos se verifican manualmente.')`,
-  `INSERT INTO delivery_zones VALUES('zone-center','Zona Sur',1500,1)`,
-  `INSERT INTO delivery_zones VALUES('zone-north','Centro de La Paz',2000,1)`,
+  `INSERT INTO delivery_zones(id,name,fee,active) VALUES('zone-center','Zona Sur',1500,1)`,
+  `INSERT INTO delivery_zones(id,name,fee,active) VALUES('zone-north','Centro de La Paz',2000,1)`,
 ];
 for (const [id, name] of [
   ["clothing", "Ropa"],
@@ -63,7 +63,7 @@ for (const [
   );
   if (stock)
     statements.push(
-      `INSERT INTO inventory_movements VALUES(${q(randomUUID())},${q(variant)},${stock},0,'INITIAL',${q(product)},'Stock inicial de demostración',${cost},'demo-owner',${q(time)})`,
+      `INSERT INTO inventory_movements(id,variant_id,delta,reserve_delta,type,source_id,reason,unit_cost,actor_id,created_at) VALUES(${q(randomUUID())},${q(variant)},${stock},0,'INITIAL',${q(product)},'Stock inicial de demostración',${cost},'demo-owner',${q(time)})`,
     );
 }
 statements.push(

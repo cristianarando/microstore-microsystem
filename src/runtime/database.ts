@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { activeBranch } from "./branch";
 import { foldSearch } from "../shared/product-search";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -50,6 +51,7 @@ export class SqliteDatabase implements Database {
       enableForeignKeyConstraints: true,
     });
     try {
+      this.connection.function("active_branch", activeBranch);
       this.connection.function("search_fold", { deterministic: true }, value =>
         foldSearch(String(value ?? "")));
       this.connection.exec(
@@ -67,6 +69,7 @@ export class SqliteDatabase implements Database {
   async withReadSnapshot<T>(read: (db: QueryDatabase) => Promise<T>) {
     const reader = new DatabaseSync(this.filename, { readOnly: true });
     try {
+      reader.function("active_branch", activeBranch);
       reader.exec("BEGIN");
       return await read({ prepare: (query) => new Statement(reader, query) });
     } finally {

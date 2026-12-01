@@ -1,6 +1,6 @@
 # 04 — Data Model & Transactional Invariants
 
-Microstore persists state in **SQLite** configured with `WAL` journaling and `PRAGMA foreign_keys = ON`. The schema consists of **38 application tables** managed through 9 checked-in SQL migrations under [`drizzle/`](../drizzle/0000_initial.sql) (`0000` through `0008`). Complete column-by-column definitions and exact DDL triggers are generated into [docs/reference/schema.md](reference/schema.md).
+Microstore persists state in **SQLite** configured with `WAL` journaling and `PRAGMA foreign_keys = ON`. The schema is managed by checksum-verified migrations under [`drizzle/`](../drizzle/0000_initial.sql) (`0000` through `0010`). Complete column-by-column definitions and exact DDL triggers are generated into [docs/reference/schema.md](reference/schema.md).
 
 ## 1. Entity-Relationship Diagrams by Domain
 
@@ -10,7 +10,8 @@ Microstore persists state in **SQLite** configured with `WAL` journaling and `PR
 erDiagram
   categories ||--o{ products : "groups (ON DELETE SET NULL)"
   products ||--|{ variants : "contains"
-  variants ||--|| inventory : "tracks balance"
+  branches ||--o{ inventory : "holds balances"
+  variants ||--o{ inventory : "tracks balance"
   variants ||--o{ inventory_movements : "appends ledger"
   suppliers ||--o{ purchases : "supplies"
   purchases ||--|{ purchase_items : "contains lines"
@@ -35,20 +36,23 @@ erDiagram
     text sku UK
     text attributes
     integer price
-    integer cost
+    integer minimum
     integer active
     integer version
   }
   inventory {
-    text variant_id PK
+    text branch_id PK,FK
+    text variant_id PK,FK
+    integer avg_cost
     integer on_hand
     integer reserved
   }
   inventory_movements {
     text id PK
     text variant_id FK
-    text kind
-    integer quantity
+    text type
+    integer delta
+    integer reserve_delta
     integer unit_cost
     text created_at
   }
@@ -68,7 +72,7 @@ erDiagram
   delivery_zones ||--o{ orders : "snapshots fee (SET NULL)"
   orders ||--|{ order_items : "contains"
   orders ||--o{ order_history : "logs transitions"
-  orders ||--o| payments : "receives payment"
+  orders ||--o{ payments : "receives payment"
   orders ||--o{ returns : "accepts returns"
   order_items ||--o{ returns : "specifies item"
   orders ||--o{ refunds : "cancellation refund"
@@ -78,6 +82,8 @@ erDiagram
   orders {
     text id PK
     text code UK
+    text branch_id FK
+    text session_id FK
     text channel
     text status
     text delivery_type
@@ -89,7 +95,7 @@ erDiagram
   }
   payments {
     text id PK
-    text order_id UK
+    text order_id FK
     text method
     integer amount
     text reference
@@ -117,8 +123,9 @@ erDiagram
     text id PK
     text user_id FK
     text register_name
+    text branch_id FK
     integer opening
-    integer current_expected
+    integer expected
     integer counted
     integer difference
     text closed_at
@@ -201,3 +208,13 @@ erDiagram
 
 4. **Migration checksum verification at boot:**
    On startup (`src/runtime/store.ts`), Microstore validates SHA-256 hashes of every `drizzle/*.sql` file against applied migration records. Applied migrations must never be edited retroactively; schema changes always append a new migration file.
+
+## Branch balances and settlement
+
+Each installation owns one SQLite database. A variant has one catalog price and one inventory row per branch. The balance key is the pair of variant and branch IDs. Orders, purchases, drawers, expenses and inventory movements identify the operating branch. Returns and payments inherit it from the original order. Staff grants are checked on the server. SQLite branch views resolve the request's branch through an asynchronous request context. Consolidated owner reports use all branches. Operational reconciliation uses the underlying tables and matches both balance keys.
+
+Uncounted products keep their previous balance and valuation. Order items snapshot whether they were counted. Pending orders, purchases, physical counts and dispatched transfers must be resolved before changing a product's counting mode. Reactivation records each branch's physical quantity and the signed difference in the movement ledger. Manual availability persists until staff change it.
+
+An open physical count stores its opening balance. Applying the observed variance to the current balance preserves intervening sales. Dispatch captures quantity and average cost. Receipt adds the same quantity at the dispatch valuation and combines it with the destination balance. Unknown component costs propagate to the resulting average.
+
+A register sale can have one payment line per method. Only the cash portion enters the drawer. Exchanges link a return to a new order and credit the lower of the return value and replacement value. Cash and bank ledgers record the difference actually settled. Held tickets produce financial entries only when checked out.

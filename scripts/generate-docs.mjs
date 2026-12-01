@@ -12,7 +12,7 @@ const mountSources = [
 ];
 const mounts = new Map();
 for (const src of mountSources) {
-  for (const match of src.matchAll(/app\.route\("([^"]+)",\s*(\w+)\)/g)) {
+  for (const match of src.matchAll(/app\.route\(\s*"([^"]+)",\s*(\w+)\)/g)) {
     mounts.set(match[2], match[1]);
   }
 }
@@ -31,7 +31,7 @@ const routes = [];
 for (const filePath of await listTsFiles("src/server")) {
   const source = await readFile(filePath, "utf8");
   for (const match of source.matchAll(
-    /(\w+)\.(get|post|put|patch|delete)\("([^"]+)"/g,
+    /(\w+)\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g,
   )) {
     const router = match[1];
     if (!mounts.has(router) && router !== "app") continue;
@@ -73,12 +73,13 @@ const routeText = [
 await writeFile("docs/reference/routes.md", routeText.join("\n"));
 
 const database = new DatabaseSync(":memory:");
+database.function("active_branch", () => "principal");
 try {
   const migrations = [];
   for (const filename of (await readdir("drizzle"))
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
-    const content = await readFile("drizzle/" + filename, "utf8");
+    const content = (await readFile("drizzle/" + filename, "utf8")).replaceAll("\r\n", "\n");
     database.exec(content);
     migrations.push({ file: "drizzle/" + filename, sha256: sha256(content) });
   }
@@ -114,9 +115,10 @@ try {
       createSql: table.sql,
     });
   }
+  const views = database.prepare("SELECT name,sql FROM sqlite_master WHERE type='view' ORDER BY name").all();
   await writeFile(
     "docs/reference/schema.json",
-    JSON.stringify({ migrations, tables }, null, 2) + "\n",
+    JSON.stringify({ migrations, tables, views }, null, 2) + "\n",
   );
   const cell = (value) =>
     String(value ?? "—")
@@ -173,6 +175,8 @@ try {
         text.push("```sql", trigger.sql + ";", "```", "");
     }
   }
+  text.push("## Views", "");
+  for (const view of views) text.push("### " + view.name, "", "```sql", view.sql + ";", "```", "");
   await writeFile("docs/reference/schema.md", text.join("\n"));
   console.log(
     `Generated ${routes.length} HTTP handlers and ${tables.length} application tables from ${migrations.length} migrations.`,

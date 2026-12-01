@@ -1,3 +1,4 @@
+import { activeBranch, branchContext } from "../../runtime/branch";
 import type { Database, PreparedStatement, QueryDatabase } from "../../runtime/contracts";
 import { Problem, type User } from "./contracts";
 
@@ -58,6 +59,14 @@ function canonical(value: any): string {
 export async function requestHash(value: unknown) {
   return hash(canonical(value));
 }
+function scopedIntent(scope: string) {
+  const branch = activeBranch();
+  return branch === "principal" ||
+    scope === "public-order" ||
+    scope.startsWith("pos:")
+    ? scope
+    : "branch:" + branch + ":" + scope;
+}
 export async function replay(
   db: Database,
   scope: string,
@@ -67,7 +76,7 @@ export async function replay(
   const found = await one(
     db,
     "SELECT * FROM idempotency WHERE scope=? AND key=?",
-    scope,
+    scopedIntent(scope),
     key,
   );
   if (!found) return null;
@@ -97,7 +106,7 @@ export async function atomic(
       sql(
         db,
         "INSERT INTO idempotency VALUES(?,?,?,?,?)",
-        scope,
+        scopedIntent(scope),
         key,
         await requestHash(body),
         JSON.stringify(result),
@@ -110,6 +119,17 @@ export async function atomic(
               "EXISTS(SELECT 1 FROM users u LEFT JOIN account_security s ON s.user_id=u.id WHERE u.id=? AND u.active=1 AND COALESCE(s.password_version,1)=?)",
               actor.id,
               actor.auth_version ?? 1,
+            ),
+          ]
+        : []),
+      ...(actor && branchContext.getStore()
+        ? [
+            guard(
+              db,
+              "EXISTS(SELECT 1 FROM branches WHERE id=active_branch() AND (active=1 OR ?)) AND (?='OWNER' OR EXISTS(SELECT 1 FROM staff_branches WHERE user_id=? AND branch_id=active_branch()))",
+              scope.startsWith("branch-") ? 1 : 0,
+              actor.role,
+              actor.id,
             ),
           ]
         : []),
@@ -153,7 +173,7 @@ export function movement(
 ) {
   return sql(
     db,
-    "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO inventory_movements VALUES(?,?,?,?,?,?,?,?,?,?,active_branch())",
     uid(),
     variant,
     delta,
@@ -211,7 +231,7 @@ export function history(
 export async function openCash(db: Database, userId: string) {
   const session = await one(
     db,
-    "SELECT * FROM cash_sessions WHERE user_id=? AND closed_at IS NULL",
+    "SELECT * FROM branch_cash_sessions WHERE user_id=? AND closed_at IS NULL",
     userId,
   );
   if (!session)
@@ -231,7 +251,7 @@ export async function openCashForOutflow(
   const session = await one(
     db,
     `SELECT s.*, s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0) AS current_expected
-    FROM cash_sessions s WHERE s.user_id=? AND s.closed_at IS NULL${sessionId ? " AND s.id=?" : ""}`,
+    FROM branch_cash_sessions s WHERE s.user_id=? AND s.closed_at IS NULL${sessionId ? " AND s.id=?" : ""}`,
     ...(sessionId ? [userId, sessionId] : [userId]),
   );
   if (!session)
@@ -250,7 +270,7 @@ export async function openCashForOutflow(
     session,
     guardStatement: guard(
       db,
-      "EXISTS(SELECT 1 FROM cash_sessions s WHERE s.id=? AND s.user_id=? AND s.closed_at IS NULL AND s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0)>=?)",
+      "EXISTS(SELECT 1 FROM branch_cash_sessions s WHERE s.id=? AND s.user_id=? AND s.closed_at IS NULL AND s.opening + COALESCE((SELECT SUM(amount) FROM cash_movements WHERE session_id=s.id),0)>=?)",
       session.id,
       userId,
       outflowCents,
@@ -267,7 +287,7 @@ export function saleMovement(
 ) {
   return sql(
     db,
-    "INSERT INTO inventory_movements(id,variant_id,delta,reserve_delta,type,source_id,reason,unit_cost,actor_id,created_at) SELECT ?,variant_id,?,?,'SALE_OUT',order_id,'Venta entregada',unit_cost,?,? FROM order_items WHERE order_id=? AND variant_id=?",
+    "INSERT INTO inventory_movements(branch_id,id,variant_id,delta,reserve_delta,type,source_id,reason,unit_cost,actor_id,created_at) SELECT active_branch(),?,variant_id,?,?,'SALE_OUT',order_id,'Venta entregada',unit_cost,?,? FROM order_items WHERE order_id=? AND variant_id=?",
     uid(),
     -quantity,
     -reserve,
