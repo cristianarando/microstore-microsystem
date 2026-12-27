@@ -1,3 +1,4 @@
+import { reconcile } from "./reconciliation";
 import { saleCost } from "../inventory/cost-review";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -25,6 +26,8 @@ reportRoutes.get("/reports", async (c) => {
     ).toISOString();
   if (from >= to)
     throw new Problem(422, "DATE_RANGE", "Revisa el rango de fechas.");
+  if (["reconciliation", "shifts"].includes(c.req.query("view") ?? ""))
+    return c.json(await reconcile(c, from, to));
   const low = await pageRows(
     c,
     db,

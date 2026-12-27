@@ -1,3 +1,4 @@
+import { Reconciliation } from "./Reconciliation";
 import { branchUrl, clientBranch } from "../../core/api";
 import { useState } from "react";
 import {
@@ -166,6 +167,9 @@ export function ReportsPage() {
                 icon={ReceiptText}
               />
             </div>
+            {!all && (
+              <Reconciliation key={start + end} start={start} end={end} />
+            )}
             <div className="dashboard-grid">
               <Panel
                 title="Ventas por día"

@@ -857,3 +857,32 @@ it("reconciles legacy costs exactly once and keeps the original commercial evide
   ).toBe(3);
   expect((await integrity(db)).ok).toBe(true);
 });
+
+it("reconciles each register independently and opens only operations in the selected branch", async () => {
+  const branch = await newBranch(),
+    v = await product("TURNO", 3);
+  const drawer = await open();
+  const saleId = (await ok("/pos/checkout", sale([v]))).id;
+  const orderId = (await ok("/public/orders", pickup([v], "principal"))).id;
+  await ok("/admin/orders/" + orderId + "/transition", {
+    status: "CONFIRMED",
+    version: 1,
+  });
+  const endpoint = "/admin/reports?view=reconciliation";
+  const shifts = await ok("/admin/reports?view=shifts");
+  expect(shifts[0]).toMatchObject({ id: drawer.id, ledger: 12500 });
+  const sessionPath = endpoint + "&session=" + drawer.id;
+  expect(await ok(sessionPath)).toMatchObject([
+    { id: saleId, collected: 2500, sale_difference: 0, refund_difference: 0 },
+  ]);
+  const orders = await ok(endpoint);
+  expect(orders).toHaveLength(2);
+  expect(orders.find((r: any) => r.id === orderId)).toMatchObject({
+    reserved: 1,
+    sale_difference: null,
+  });
+  expect(await ok(sessionPath, undefined, { branch })).toEqual([]);
+  expect((await request(endpoint + "&consolidated=1")).response.status).toBe(
+    422,
+  );
+});
