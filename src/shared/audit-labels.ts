@@ -7,6 +7,8 @@ export const auditLabels: Record<string, string> = {
   "count-apply": "Aplicación de conteo físico",
   dispatch: "Despacho de traslado",
   receive: "Recepción de traslado",
+  "ticket-cancel": "Cancelación de ticket en espera",
+  "cost-review": "Conciliación de costo",
   "ticket-hold": "Ticket en espera",
   "public-order": "Solicitud online",
   pos: "Venta POS",

@@ -782,3 +782,78 @@ it("HTML framing and API no-store policies are active", async () => {
   expect(csp).toContain("frame-ancestors 'self'");
   expect(apiStatus.headers.get("Cache-Control")).toBe("no-store");
 });
+
+it("reconciles legacy costs exactly once and keeps the original commercial evidence", async () => {
+  const db = store.env.DB;
+  const v = await product("ANTIGUO", 6);
+  const branch = await newBranch();
+  await open();
+  const order = await ok("/pos/checkout", sale([v]));
+  const transfer = await ok("/admin/transfers", {
+    variant_id: v.variant_id,
+    quantity: 1,
+    destination: branch,
+  });
+  await sql(
+    db,
+    "UPDATE inventory SET avg_cost=1000.5 WHERE branch_id='principal'",
+  ).run();
+  await sql(db, "UPDATE order_items SET unit_cost=1000.5").run();
+  await sql(db, "UPDATE transfers SET unit_cost=1000.5").run();
+  expect((await request("/pos/checkout", sale([v]))).response.status).toBe(409);
+  const receive = "/admin/transfers/" + transfer.id + "/receive";
+  expect((await request(receive, {}, { branch })).response.status).toBe(409);
+  expect((await integrity(db)).cost_errors).toBe(3);
+  expect((await ok("/admin/reports")).unknown_cost).toBe(1);
+  const path = "/admin/inventory/cost-reviews";
+  for (const location of ["principal", branch]) {
+    const pending = await ok(path, undefined, { branch: location });
+    expect(pending).toHaveLength(location === branch ? 1 : 2);
+    for (const row of pending) {
+      const body = {
+        id: row.id,
+        quantity: row.quantity,
+        expected: row.original,
+        cost: 1000,
+        reason: "Factura verificada 150",
+      };
+      const opts = { branch: location, key: crypto.randomUUID() };
+      expect(
+        (
+          await request(
+            path,
+            { ...body, quantity: row.quantity + 1 },
+            { branch: location },
+          )
+        ).response.status,
+      ).toBe(409);
+      const result = await ok(path, body, opts);
+      expect(await ok(path, body, opts)).toEqual(result);
+      expect(
+        (await request(path, body, { branch: location })).response.status,
+      ).toBe(409);
+    }
+    expect(await ok(path, undefined, { branch: location })).toEqual([]);
+  }
+  await ok(receive, {}, { branch });
+  expect((await ok("/admin/reports")).cogs).toBe(1000);
+  const line = (await ok("/admin/orders/" + order.id)).items[0];
+  expect(line.unit_cost).toBe(1000.5);
+  await ok("/admin/orders/" + order.id + "/returns", {
+    item_id: line.id,
+    quantity: 1,
+    restock: true,
+    reason: "Artículo en buen estado",
+  });
+  expect((await ok("/admin/reports")).returned_cogs).toBe(1000);
+  expect((await one(db, "SELECT unit_cost FROM transfers"))!.unit_cost).toBe(
+    1000.5,
+  );
+  expect(
+    (await one(
+      db,
+      "SELECT count(*) AS n FROM inventory_movements WHERE type LIKE 'COST_%' AND delta=0 AND reserve_delta=0",
+    ))!.n,
+  ).toBe(3);
+  expect((await integrity(db)).ok).toBe(true);
+});

@@ -10,7 +10,7 @@ const exportQueries: Record<string, string> = {
     "SELECT p.name,v.sku,v.attributes,v.price,i.on_hand,i.reserved,i.avg_cost,i.branch_id FROM variants v JOIN products p ON p.id=v.product_id JOIN branch_inventory i ON i.variant_id=v.id",
   catalog: `SELECT p.name AS nombre,v.sku,v.attributes AS variante,p.id AS grupo,v.options_json AS opciones_json,
     printf('%d.%02d',v.price/100,v.price%100) AS precio_bs,
-    CASE WHEN i.avg_cost IS NOT NULL THEN printf('%d.%02d',i.avg_cost/100,i.avg_cost%100) END AS costo_promedio_bs,
+    CASE WHEN typeof(i.avg_cost)='integer' THEN printf('%d.%02d',i.avg_cost/100,i.avg_cost%100) END AS costo_promedio_bs,
     i.on_hand AS existencias_unidades,v.minimum AS minimo_unidades
     FROM variants v JOIN products p ON p.id=v.product_id JOIN branch_inventory i ON i.variant_id=v.id WHERE p.archived=0 AND v.active=1`,
   orders: "SELECT * FROM branch_orders",

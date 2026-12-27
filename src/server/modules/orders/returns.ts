@@ -1,3 +1,4 @@
+import { saleCost } from "../inventory/cost-review";
 import { receiveStock } from "../inventory/valuation";
 import { partialRefund } from "../../../shared/returns";
 import { cartLines, orderCode } from "./pricing";
@@ -39,7 +40,7 @@ returnRoutes.post("/admin/orders/:id/returns", async (c) => {
   if (cached) return c.json(cached);
   const item = await one(
     db,
-    "SELECT i.*,o.customer_name,o.customer_id,o.customer_phone,p.counted AS counting_now FROM order_items i JOIN branch_orders o ON o.id=i.order_id JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE i.id=? AND i.order_id=? AND o.status='FULFILLED'",
+    `SELECT i.*,${saleCost} AS reviewed_cost,o.customer_name,o.customer_id,o.customer_phone,p.counted AS counting_now FROM order_items i JOIN branch_orders o ON o.id=i.order_id JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE i.id=? AND i.order_id=? AND o.status='FULFILLED'`,
     body.item_id,
     orderId,
   );
@@ -89,9 +90,11 @@ returnRoutes.post("/admin/orders/:id/returns", async (c) => {
       now(),
     ),
   ];
+  if (body.restock && item.counted && item.counting_now && item.unit_cost != null && item.reviewed_cost == null)
+    throw new Problem(409,"COST_REVIEW","El propietario debe conciliar el costo de la venta en Inventario.");
   if (body.restock && item.counted && item.counting_now)
     statements.push(
-      ...receiveStock(db, item.variant_id, body.quantity, item.unit_cost),
+      ...receiveStock(db, item.variant_id, body.quantity, item.reviewed_cost),
       movement(
         db,
         item.variant_id,
@@ -101,7 +104,7 @@ returnRoutes.post("/admin/orders/:id/returns", async (c) => {
         id,
         body.reason,
         user.id,
-        item.unit_cost,
+        item.reviewed_cost,
       ),
     );
   let replacementId: string | undefined;

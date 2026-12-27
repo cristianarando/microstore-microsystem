@@ -1,3 +1,4 @@
+import { saleCost } from "../inventory/cost-review";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
@@ -76,13 +77,13 @@ reportRoutes.get("/reports", async (c) => {
   );
   const costs = await one(
     db,
-    "SELECT SUM(i.quantity*i.unit_cost) AS cogs,SUM(CASE WHEN i.unit_cost IS NULL THEN i.quantity ELSE 0 END) AS unknown_cost FROM order_items i JOIN branch_orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<?",
+    `SELECT SUM(i.quantity*(${saleCost})) AS cogs,SUM(CASE WHEN (${saleCost}) IS NULL THEN i.quantity ELSE 0 END) AS unknown_cost FROM order_items i JOIN branch_orders o ON o.id=i.order_id WHERE o.status='FULFILLED' AND o.fulfilled_at>=? AND o.fulfilled_at<?`,
     from,
     to,
   );
   const returns = await one(
     db,
-    "SELECT COALESCE(SUM(r.amount),0) AS returned,COALESCE(SUM(CASE WHEN r.restock=1 THEN r.quantity*i.unit_cost ELSE 0 END),0) AS returned_cogs,COALESCE(SUM(CASE WHEN i.unit_cost IS NULL THEN r.quantity ELSE 0 END),0) AS returned_unknown FROM branch_returns r JOIN order_items i ON i.id=r.item_id WHERE r.created_at>=? AND r.created_at<?",
+    `SELECT COALESCE(SUM(r.amount),0) AS returned,COALESCE(SUM(CASE WHEN r.restock=1 THEN r.quantity*(${saleCost}) ELSE 0 END),0) AS returned_cogs,COALESCE(SUM(CASE WHEN (${saleCost}) IS NULL THEN r.quantity ELSE 0 END),0) AS returned_unknown FROM branch_returns r JOIN order_items i ON i.id=r.item_id JOIN orders o ON o.id=r.order_id WHERE r.created_at>=? AND r.created_at<?`,
     from,
     to,
   );

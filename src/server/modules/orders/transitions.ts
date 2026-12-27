@@ -109,6 +109,8 @@ orderTransitionRoutes.post("/admin/orders/:id/transition", async (c) => {
           item.quantity,
         ),
       );
+    if (body.status === "FULFILLED")
+      statements.push(guard(db, "EXISTS(SELECT 1 FROM branch_inventory WHERE variant_id=? AND (avg_cost IS NULL OR typeof(avg_cost)='integer'))",item.variant_id));
     if (!item.counted) {
       if (body.status === "FULFILLED")
         statements.push(

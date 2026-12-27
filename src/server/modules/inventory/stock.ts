@@ -1,7 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { authorize, text, type AppEnv } from "../../core/contracts";
-import { atomic, guard, movement, uid } from "../../core/db";
+import { unresolvedCosts } from "./cost-review";
+import {
+  authorize,
+  cents,
+  Problem,
+  text,
+  type AppEnv,
+} from "../../core/contracts";
+import { atomic, guard, movement, one, replay, sql, uid } from "../../core/db";
 import { key } from "../../core/idempotency";
 import { pageRows, searchWords } from "../../core/pagination";
 
@@ -85,6 +92,82 @@ inventoryStockRoutes.post("/inventory/adjustments", async (c) => {
       body,
       { id },
       stmts,
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});
+
+inventoryStockRoutes.get("/inventory/cost-reviews", async (c) => {
+  authorize(c.get("user"), "owner");
+  return c.json(
+    await pageRows(
+      c,
+      c.env.DB,
+      `SELECT * FROM (${unresolvedCosts}) ORDER BY sku`,
+    ),
+  );
+});
+
+inventoryStockRoutes.post("/inventory/cost-reviews", async (c) => {
+  const user = c.get("user");
+  authorize(user, "owner");
+  const body = z
+    .object({
+      id: text,
+      expected: z.number().nonnegative(),
+      quantity: z.number().int().nonnegative(),
+      cost: cents,
+      reason: z.string().trim().min(8).max(400),
+    })
+    .parse(await c.req.json());
+  const db = c.env.DB,
+    scope = "cost-review",
+    operation = key(c);
+  const prior = await replay(db, scope, operation, body);
+  if (prior) return c.json(prior);
+  const match = `SELECT * FROM (${unresolvedCosts}) WHERE id=? AND original=? AND quantity=?`;
+  const params = [body.id, body.expected, body.quantity];
+  const row = await one(db, match, ...params);
+  if (!row)
+    throw new Problem(
+      409,
+      "COST_CHANGED",
+      "La valoración cambió o ya se revisó. Actualiza la lista.",
+    );
+  const id = row.kind === "COST_STOCK" ? uid() : row.source;
+  const statements = [
+    guard(db, `EXISTS(${match})`, ...params),
+    movement(
+      db,
+      row.variant_id,
+      0,
+      0,
+      row.kind,
+      id,
+      `Costo unitario en centavos de ${row.original} a ${body.cost}. ${body.reason}`,
+      user.id,
+      body.cost,
+    ),
+  ];
+  if (row.kind === "COST_STOCK")
+    statements.push(
+      sql(
+        db,
+        "UPDATE inventory SET avg_cost=? WHERE branch_id=active_branch() AND variant_id=?",
+        body.cost,
+        row.variant_id,
+      ),
+    );
+  return c.json(
+    await atomic(
+      db,
+      scope,
+      operation,
+      body,
+      { id },
+      statements,
       user,
       c.get("requestId"),
       id,

@@ -1,4 +1,5 @@
 import type { QueryDatabase } from "../../../runtime/contracts";
+import { saleCost, transferCost } from "../inventory/cost-review";
 import { rows } from "../../core/db";
 
 export const VERSION = "1.1.0";
@@ -122,9 +123,10 @@ export async function integrity(db: QueryDatabase) {
     db,
     `SELECT 'inventory' AS source,COUNT(*) AS count FROM inventory
       WHERE avg_cost IS NOT NULL AND typeof(avg_cost)<>'integer'
-    UNION ALL SELECT 'sales',COUNT(*) FROM order_items
-      WHERE unit_cost IS NOT NULL AND typeof(unit_cost)<>'integer'
-    ${hasTransfers ? "UNION ALL SELECT 'transfers',COUNT(*) FROM transfers WHERE unit_cost IS NOT NULL AND typeof(unit_cost)<>'integer'" : ""}`,
+    UNION ALL SELECT 'sales',COUNT(*) FROM order_items i JOIN orders o ON o.id=i.order_id
+      WHERE i.unit_cost IS NOT NULL AND typeof(i.unit_cost)<>'integer'
+      ${branched ? `AND typeof(${saleCost})<>'integer'` : ""}
+    ${hasTransfers ? `UNION ALL SELECT 'transfers',COUNT(*) FROM transfers t WHERE t.unit_cost IS NOT NULL AND typeof(t.unit_cost)<>'integer' AND typeof(${transferCost})<>'integer'` : ""}`,
   );
   const costErrors = costs.reduce((sum, row) => sum + row.count, 0);
   const recoverable =

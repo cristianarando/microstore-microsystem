@@ -1,17 +1,10 @@
+import { transferCost } from "./cost-review";
 import { receiveStock } from "./valuation";
 import { pageRows } from "../../core/pagination";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, id, Problem, type AppEnv } from "../../core/contracts";
-import {
-  atomic,
-  guard,
-  movement,
-  now,
-  one,
-  sql,
-  uid,
-} from "../../core/db";
+import { atomic, guard, movement, now, one, sql, uid } from "../../core/db";
 import { key } from "../../core/idempotency";
 import { stockUnits as units } from "./quantities";
 
@@ -36,7 +29,7 @@ transferRoutes.post("/transfers", async (c) => {
     db = c.env.DB,
     record = uid();
   const condition =
-    "EXISTS(SELECT 1 FROM branch_inventory WHERE counted=1 AND variant_id=? AND on_hand-reserved>=?) AND EXISTS(SELECT 1 FROM branches WHERE id=? AND active=1 AND id<>active_branch())";
+    "EXISTS(SELECT 1 FROM branch_inventory WHERE counted=1 AND variant_id=? AND (avg_cost IS NULL OR typeof(avg_cost)='integer') AND on_hand-reserved>=?) AND EXISTS(SELECT 1 FROM branches WHERE id=? AND active=1 AND id<>active_branch())";
   return c.json(
     await atomic(
       db,
@@ -82,7 +75,7 @@ transferRoutes.post("/transfers/:id/receive", async (c) => {
     db = c.env.DB,
     t = await one(
       db,
-      "SELECT * FROM transfers WHERE id=? AND destination=active_branch()",
+      `SELECT t.*, ${transferCost} AS reviewed_cost FROM transfers t WHERE id=? AND destination=active_branch()`,
       record,
     );
   if (!t)
@@ -92,6 +85,12 @@ transferRoutes.post("/transfers/:id/receive", async (c) => {
       "Traslado no encontrado en esta sucursal.",
     );
   if (t.received_at) return c.json({ id: record });
+  if (t.unit_cost != null && t.reviewed_cost == null)
+    throw new Problem(
+      409,
+      "COST_REVIEW",
+      "El propietario debe conciliar el costo del traslado en Inventario.",
+    );
   return c.json(
     await atomic(
       db,
@@ -105,7 +104,7 @@ transferRoutes.post("/transfers/:id/receive", async (c) => {
           "EXISTS(SELECT 1 FROM transfers WHERE id=? AND destination=active_branch() AND received_at IS NULL)",
           record,
         ),
-        ...receiveStock(db, t.variant_id, t.quantity, t.unit_cost),
+        ...receiveStock(db, t.variant_id, t.quantity, t.reviewed_cost),
         movement(
           db,
           t.variant_id,
@@ -115,7 +114,7 @@ transferRoutes.post("/transfers/:id/receive", async (c) => {
           record,
           "Recepción de traslado",
           u.id,
-          t.unit_cost,
+          t.reviewed_cost,
         ),
         sql(
           db,

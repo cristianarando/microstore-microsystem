@@ -4,7 +4,8 @@ import { useState } from "react";
 import { foldSearch, matchesVariant } from "../../../shared/product-search";
 import { ApiError, command } from "../../core/api";
 import { date, labels, money } from "../../core/format";
-import { useApp } from "../../core/context";
+import { CostReviews } from "./CostReviews";
+import { can, useApp } from "../../core/context";
 import { fstr, useDebouncedValue, usePagedData } from "../../core/hooks";
 import {
   Button,
@@ -21,7 +22,7 @@ import {
 } from "../../components";
 
 export function InventoryPage() {
-  const { revision, refresh } = useApp(),
+  const { revision, refresh, user } = useApp(),
     [tab, setTab] = useState("balances"),
     [search, setSearch] = useState(""),
     debounced = useDebouncedValue(search.trim()),
@@ -79,6 +80,7 @@ export function InventoryPage() {
           el SKU en saldos para localizar otra variante.
         </p>
       )}
+      {tab === "balances" && can(user, "owner") && <CostReviews />}
       {tab === "balances" && <BranchStockPanel products={products ?? []} />}
       <div className="tabs">
         <button
@@ -168,7 +170,11 @@ export function InventoryPage() {
                     </span>
                   </td>
                   <td data-label="Costo medio">
-                    {p.avg_cost === null ? "Sin determinar" : money(p.avg_cost)}
+                    {p.avg_cost === null
+                      ? "Sin determinar"
+                      : !Number.isSafeInteger(p.avg_cost)
+                        ? "Revisar costo"
+                        : money(p.avg_cost)}
                   </td>
                   <td>
                     <div className="branch-stock-actions">

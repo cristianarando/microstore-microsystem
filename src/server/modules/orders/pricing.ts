@@ -92,6 +92,8 @@ export async function cartLines(
         "PRODUCT_UNAVAILABLE",
         "Un producto ya no está disponible.",
       );
+    if (action === "sell" && variant.avg_cost != null && !Number.isSafeInteger(variant.avg_cost))
+      throw new Problem(409,"COST_REVIEW","El propietario debe conciliar el costo del producto en Inventario.");
     if (variant.price !== item.expected_price)
       throw new Problem(
         409,
