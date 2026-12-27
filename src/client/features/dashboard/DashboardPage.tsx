@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { money, today } from "../../core/format";
-import { useApp } from "../../core/context";
+import { can, useApp } from "../../core/context";
 import { useData } from "../../core/hooks";
 import {
   Badge,
@@ -35,9 +35,30 @@ export function DashboardPage() {
       revision,
     ),
     { data: orders } = useData<any[]>("/admin/orders/recent", revision),
-    { data: cash } = useData("/admin/cash/current", revision);
+    { data: cash } = useData("/admin/cash/current", revision),
+    { data: recovery, error: recoveryError } = useData(
+      can(user, "owner") ? "/admin/backups" : null,
+      revision,
+    );
   if (loading) return <Loading />;
   if (!r) return <ErrorBox message={error} />;
+  const stale = (time: string | undefined) =>
+    !time || Date.now() - Date.parse(time) > 24 * 3600000;
+  const backupAlert = recoveryError
+    ? "No se pudo consultar el estado de tus respaldos."
+    : !recovery
+      ? null
+      : !recovery.available
+        ? "Configura la clave para proteger tus respaldos."
+        : recovery.runs[0]?.status === "FAILED"
+          ? "Falló el último respaldo local."
+          : stale(recovery.last_local?.completed_at)
+            ? "No hay un respaldo local de las últimas 24 horas."
+            : recovery.external &&
+                (recovery.external.last?.status === "FAILED" ||
+                  stale(recovery.external.last_valid?.recorded_at))
+              ? "Revisa el respaldo externo. La última copia falló o está pendiente de verificación."
+              : null;
   const current = cash?.current,
     recent = orders ?? [];
   return (
@@ -58,6 +79,11 @@ export function DashboardPage() {
           </div>
         }
       />
+      {backupAlert && (
+        <p className="notice" role="alert">
+          {backupAlert} <Link to="/admin/respaldos">Revisar respaldos</Link>
+        </p>
+      )}
       {store && !/^591[67]\d{7}$/.test(store.whatsapp ?? "") && (
         <div className="notice">
           <strong>Tu tienda aún no recibe pedidos online.</strong> Configura un

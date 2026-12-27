@@ -73,6 +73,12 @@ export function BackupsPage() {
               ? date(data.last_restore.created_at)
               : "Sin registro"}
           </p>
+          {data.runs[0]?.status === "FAILED" && (
+            <p className="notice" role="alert">
+              Falló el último respaldo local. Revisa el historial y vuelve a
+              intentarlo.
+            </p>
+          )}
           {(!data.last_local ||
             Date.now() - Date.parse(data.last_local.completed_at) >
               24 * 3600000) && (
@@ -122,7 +128,7 @@ export function BackupsPage() {
               Revisa costos fraccionarios en inventario (
               {integrity.costs.inventory}), ventas ({integrity.costs.sales}) y
               traslados ({integrity.costs.transfers}). Conserva el respaldo
-              antes de conciliar los importes.
+              antes de conciliar los importes desde Inventario en cada sucursal.
             </p>
           )}
         </div>
