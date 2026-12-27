@@ -35,7 +35,7 @@ reportRoutes.get("/reports", async (c) => {
     v.id AS variant_id,v.sku,v.attributes,p.name,i.on_hand,i.reserved,(i.on_hand-i.reserved) AS available,v.minimum
     FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id
     JOIN branches b ON b.id=i.branch_id
-    WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum
+    WHERE b.active=1 AND p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum
     ORDER BY available`,
   );
   // Only compute outstanding supply for this page, not the entire catalog.
@@ -67,6 +67,35 @@ reportRoutes.get("/reports", async (c) => {
         item.minimum + 1 - item.available - values.transit - values.ordered,
       ),
     });
+  }
+  // Only a consolidated owner request can see stock in other branches.
+  if (activeBranch() === "*" && low.some((row) => row.suggested > 0)) {
+    const sources = await rows(
+      db,
+      `SELECT i.variant_id,i.branch_id,b.name,
+      i.on_hand-i.reserved-v.minimum-1 AS surplus
+      FROM inventory i JOIN branches b ON b.id=i.branch_id JOIN variants v ON v.id=i.variant_id
+      WHERE i.variant_id IN (SELECT value FROM json_each(?)) AND b.active=1 AND i.offered=1
+        AND i.available_today=1 AND i.on_hand-i.reserved>v.minimum+1
+        AND (i.avg_cost IS NULL OR typeof(i.avg_cost)='integer')
+      ORDER BY surplus DESC,i.branch_id`,
+      JSON.stringify(
+        low.filter((row) => row.suggested > 0).map((row) => row.variant_id),
+      ),
+    );
+    for (const item of low) {
+      if (!item.suggested) continue;
+      const from = sources.find(
+        (s) =>
+          s.variant_id === item.variant_id && s.branch_id !== item.branch_id,
+      );
+      if (from)
+        item.transfer_option = {
+          origin: from.branch_id,
+          name: from.name,
+          quantity: Math.min(item.suggested, from.surplus),
+        };
+    }
   }
   if (c.req.query("view") === "low") return c.json(low);
   const lowCursor = c.res.headers.get("X-Next-Cursor");
@@ -120,7 +149,7 @@ reportRoutes.get("/reports", async (c) => {
   );
   const lowCount = await one(
     db,
-    "SELECT COUNT(*) AS count FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum",
+    "SELECT COUNT(*) AS count FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id JOIN branches b ON b.id=i.branch_id WHERE b.active=1 AND p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum",
   );
   const trend = await rows(
     db,

@@ -668,6 +668,29 @@ it("consolidated low stock can be attributed to a location", async () => {
   );
 });
 
+it("suggests surplus from an active branch only for a consolidated owner report", async () => {
+  const destination = await newBranch();
+  const v = await product("SURPLUS", 4);
+  const local = await ok("/admin/reports", undefined, { branch: destination });
+  expect(local.low[0].transfer_option).toBeUndefined();
+  const report = await ok("/admin/reports?consolidated=1");
+  expect(report.low[0]).toMatchObject({
+    branch_id: destination,
+    transfer_option: { origin: "principal", quantity: 1 },
+  });
+  await ok("/admin/transfers", {
+    variant_id: v.variant_id,
+    destination,
+    quantity: 1,
+  });
+  const after = await ok("/admin/reports?consolidated=1");
+  expect(after.low[0]).toMatchObject({ suggested: 0, transit: 1 });
+  expect(after.low[0].transfer_option).toBeUndefined();
+  expect(await ok("/admin/products?variant_id=" + v.variant_id)).toHaveLength(
+    1,
+  );
+});
+
 it("low stock list identifies an available next page for 101 products", async () => {
   const payload = {
     rows: Array.from({ length: 101 }, (_, i) => ({

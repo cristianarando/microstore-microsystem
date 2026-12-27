@@ -75,6 +75,7 @@ productQueryRoutes.get("/products", async (c) => {
   const filters = ["p.archived=?"];
   const values: (string | number)[] = [c.req.query("archived") === "1" ? 1 : 0];
   for (const [key, column] of [
+    ["variant_id", "v.id"],
     ["category", "p.category_id"],
     ["product_id", "p.id"],
   ]) {

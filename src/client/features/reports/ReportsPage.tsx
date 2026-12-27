@@ -12,6 +12,7 @@ import { can, useApp } from "../../core/context";
 import { labels, money, today } from "../../core/format";
 import { useData, usePagedData } from "../../core/hooks";
 import {
+  Button,
   DataTable,
   Empty,
   ErrorBox,
@@ -38,6 +39,13 @@ export function ReportsPage() {
     if (all && resource !== "audit") params.set("consolidated", "1");
     return branchUrl(exportPath + (params.size ? "?" + params : ""));
   };
+  function reviewInventory(branch: string, variant: string) {
+    sessionStorage.removeItem("microstore-history-branch:" + user.id);
+    sessionStorage.setItem("microstore-branch:" + user.id, branch);
+    window.location.assign(
+      "/admin/inventario?variante=" + encodeURIComponent(variant),
+    );
+  }
   const canSummarize = [
     "orders",
     "payments",
@@ -291,7 +299,35 @@ export function ReportsPage() {
                         {p.available}
                       </td>
                       <td data-label="Mínimo">{p.minimum}</td>
-                      <td data-label="Reponer">{p.suggested}</td>
+                      <td data-label="Reponer">
+                        {p.suggested}
+                        <small>
+                          <Button
+                            variant="secondary compact"
+                            onClick={() =>
+                              reviewInventory(p.branch_id, p.variant_id)
+                            }
+                          >
+                            Ver en {p.branch_name}
+                          </Button>
+                        </small>
+                        {p.transfer_option && (
+                          <small>
+                            <Button
+                              variant="secondary compact"
+                              onClick={() =>
+                                reviewInventory(
+                                  p.transfer_option.origin,
+                                  p.variant_id,
+                                )
+                              }
+                            >
+                              Revisar traslado de {p.transfer_option.quantity}{" "}
+                              desde {p.transfer_option.name}
+                            </Button>
+                          </small>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </DataTable>

@@ -22,6 +22,9 @@ import {
 } from "../../components";
 
 export function InventoryPage() {
+  const [target, setTarget] = useState(() =>
+    new URLSearchParams(window.location.search).get("variante"),
+  );
   const { revision, refresh, user } = useApp(),
     [tab, setTab] = useState("balances"),
     [search, setSearch] = useState(""),
@@ -35,7 +38,11 @@ export function InventoryPage() {
       loadMore: loadProducts,
     } = usePagedData<any>(
       tab === "balances"
-        ? "/admin/products?q=" + encodeURIComponent(debounced)
+        ? "/admin/products?" +
+            new URLSearchParams({
+              q: debounced,
+              ...(target ? { variant_id: target } : {}),
+            })
         : null,
       revision,
     ),
@@ -74,6 +81,25 @@ export function InventoryPage() {
         title="Inventario"
         description="Cada unidad tiene una historia. Consulta existencias y movimientos."
       />
+      {target && (
+        <p className="info-note">
+          Consulta de una variante desde Reportes. Revisa las cantidades y el
+          destino antes de despachar.{" "}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setTarget(null);
+              window.history.replaceState(
+                window.history.state,
+                "",
+                window.location.pathname,
+              );
+            }}
+          >
+            Ver todas las variantes
+          </Button>
+        </p>
+      )}
       {tab === "balances" && (moreProducts || !!search) && (
         <p className="info-note">
           El selector de conteos y traslados usa las variantes cargadas. Busca
