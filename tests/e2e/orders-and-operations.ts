@@ -257,6 +257,15 @@ export function registerOrdersAndOperations() {
     ).toBeVisible();
     await expect(main(page)).toContainText("Ventas netas");
     await expect(main(page)).toContainText("Cobros netos");
+    await page.getByText("Conciliación de la sucursal", { exact: true }).click();
+    await expect(page.getByLabel("Turno de caja")).toBeVisible();
+    await expect(main(page)).toContainText("Cobro conciliado");
+    const [statement] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "Resumen y detalle del período (JSON)" }).click(),
+    ]);
+    expect(await statement.failure()).toBeNull();
+    expect(statement.suggestedFilename()).toMatch(/^microstore-orders-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.json$/);
     const [jsonDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("link", { name: "Descargar JSON", exact: true }).click(),

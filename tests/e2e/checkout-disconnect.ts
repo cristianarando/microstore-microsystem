@@ -101,6 +101,7 @@ export function registerCheckoutDisconnect() {
                 if (forwarded) {
                   await seller.goto("/pos");
                   await expect(retryButton()).toBeEnabled();
+                  await expect(seller.getByRole("status").filter({hasText: "Falta confirmar"})).toContainText(first.code);
                   await staff.clearCookies();
                   const other = await staff.newPage();
                   await signIn(other, "otra-caja@turno.test", password);
