@@ -1,11 +1,28 @@
-name: E2E (Manual)
+name: Browser acceptance
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 8 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -15,12 +32,20 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: browser-acceptance
-          path: |
-            outputs/browser-report
-            outputs/browser-artifacts
-            outputs/browser-results.json
-            outputs/axe-results.json
+        id: browser
+      - name: Check browser and accessibility results
+        if: always() && steps.browser.outcome != 'skipped'
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const read = name => JSON.parse(readFileSync('outputs/' + name + '.json', 'utf8'));
+          const { stats } = read('browser-results');
+          const { expected, unexpected, skipped, flaky } = stats;
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `Browser tests passed ${expected}, failed ${unexpected}, skipped ${skipped}, flaky ${flaky}.\n`);
+          if (!expected || unexpected || skipped || flaky) process.exit(1);
+          const { checks, violations } = read('axe-results');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `Accessibility checks covered ${checks.length} screens and found ${violations.length} violations.\n`);
+          if (!checks.length || violations.length) process.exit(1);
+          JS
