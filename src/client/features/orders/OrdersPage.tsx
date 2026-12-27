@@ -134,6 +134,10 @@ export function OrdersPage({ salesOnly = false }: { salesOnly?: boolean }) {
                   <td>
                     {pendingRefund(o, o.paid != null) > 0 ? (
                       <span className="low">Reembolso pendiente</span>
+                    ) : o.exchange_credit > 0 ? (
+                      <span>Cambio · {money(o.exchange_credit)} en crédito
+                        {o.refunded_amount > 0 && <small>Dinero devuelto · {money(o.refunded_amount)}</small>}
+                      </span>
                     ) : o.refunded_amount > 0 ? (
                       <span>
                         {o.refunded_amount === o.total
@@ -142,6 +146,8 @@ export function OrdersPage({ salesOnly = false }: { salesOnly?: boolean }) {
                       </span>
                     ) : o.status === "CANCELLED" && !o.paid ? (
                       <span className="muted">Sin cobro pendiente</span>
+                    ) : o.applied_credit != null ? (
+                      <span>{o.paid ? "Cambio con diferencia cobrada" : "Cambio compensado"}</span>
                     ) : o.paid != null ? (
                       <span className="visibility active">Confirmado</span>
                     ) : (

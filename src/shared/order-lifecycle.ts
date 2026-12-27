@@ -26,10 +26,11 @@ export function pendingRefund(
     total: number;
     returned_amount: number;
     refunded_amount: number;
+    exchange_credit?: number;
   },
   paid: boolean,
 ) {
   const due =
     order.status === "CANCELLED" && paid ? order.total : order.returned_amount;
-  return Math.max(0, due - order.refunded_amount);
+  return Math.max(0, due - order.refunded_amount - (order.exchange_credit ?? 0));
 }

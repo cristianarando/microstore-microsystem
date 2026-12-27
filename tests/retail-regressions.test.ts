@@ -233,3 +233,43 @@ it("reports legacy fractional costs without losing the ability to preserve the e
     cost_errors: 1,
   });
 });
+
+it("tracking separates exchange credit from money paid back", async () => {
+  const first = await product("ORIGINAL", 4),
+    second = await product("CAMBIO", 3);
+  await open();
+  const o = await ok("/public/orders", pickup([first]));
+  const path = "/admin/orders/" + o.id;
+  await ok(path + "/transition", { status: "CONFIRMED", version: 1 });
+  await ok(path + "/payments", { method: "CASH", verified: true });
+  await ok(path + "/transition", { status: "READY", version: 2 });
+  await ok(path + "/transition", { status: "FULFILLED", version: 3 });
+  const line = (await ok(path)).items[0];
+  const ret = await ok(path + "/returns", {
+    item_id: line.id,
+    quantity: 1,
+    restock: true,
+    reason: "Cambio del mismo valor",
+    exchange: {
+      variant_id: second.variant_id,
+      expected_price: 2500,
+      expected_difference: 0,
+      method: "CASH",
+      verified: true,
+    },
+  });
+  const tracking = await ok("/public/track/" + o.tracking_url.split("/").pop());
+  const replacement = (await ok("/admin/orders")).find(
+    (x: any) => x.id === ret.replacement_id,
+  );
+  const detail = await ok("/admin/orders/" + ret.replacement_id);
+  const money = (await one(
+    store.env.DB,
+    "SELECT COALESCE(SUM(amount),0) AS actual FROM refunds",
+  ))!.actual;
+
+  expect(money).toBe(0);
+  expect(detail.exchange.credit).toBe(2500);
+  expect(replacement.applied_credit).toBe(2500);
+  expect(tracking).toMatchObject({ refunded_amount: 0, exchange_credit: 2500 });
+});

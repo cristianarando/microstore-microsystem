@@ -142,6 +142,9 @@ export function TrackingPage() {
             {pending > 0 && (
               <p className="notice">Reembolso pendiente · {money(pending)}</p>
             )}
+            {data.exchange_credit > 0 && (
+              <p className="notice success">Crédito aplicado al cambio · {money(data.exchange_credit)}</p>
+            )}
             {data.refunded_amount > 0 && (
               <p className="notice success">
                 Dinero reembolsado · {money(data.refunded_amount)}
