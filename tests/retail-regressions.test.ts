@@ -217,17 +217,17 @@ it("an item can be sold in exactly one of two concurrent checkouts for the last 
   expect(check.ok).toBe(true);
 });
 
-it("equal-cost transfers keep valuation unchanged over 20 receipts", async () => {
+it("equal-cost transfers keep valuation unchanged over 100 receipts", async () => {
   const branch = await newBranch(),
-    v = await product("SERIE", 25);
-  for (let n = 0; n < 20; n++) await sendUnits(v.variant_id, branch, 1);
+    v = await product("SERIE", 105);
+  for (let n = 0; n < 100; n++) await sendUnits(v.variant_id, branch, 1);
   const result = await one(
     store.env.DB,
     "SELECT on_hand,avg_cost,avg_cost*on_hand AS valuation FROM inventory WHERE branch_id=?",
     branch,
   );
 
-  expect(result!.valuation).toBe(20000);
+  expect(result!.valuation).toBe(100000);
 });
 it("reports legacy fractional costs without losing the ability to preserve the evidence", async () => {
   await product("OLD", 4);
@@ -239,45 +239,64 @@ it("reports legacy fractional costs without losing the ability to preserve the e
   });
 });
 
-it("tracking separates exchange credit from money paid back", async () => {
-  const first = await product("ORIGINAL", 4),
-    second = await product("CAMBIO", 3);
-  await open();
-  const o = await ok("/public/orders", pickup([first]));
-  const path = "/admin/orders/" + o.id;
-  await ok(path + "/transition", { status: "CONFIRMED", version: 1 });
-  await ok(path + "/payments", { method: "CASH", verified: true });
-  await ok(path + "/transition", { status: "READY", version: 2 });
-  await ok(path + "/transition", { status: "FULFILLED", version: 3 });
-  const line = (await ok(path)).items[0];
-  const ret = await ok(path + "/returns", {
-    item_id: line.id,
-    quantity: 1,
-    restock: true,
-    reason: "Cambio del mismo valor",
-    exchange: {
-      variant_id: second.variant_id,
-      expected_price: 2500,
-      expected_difference: 0,
-      method: "CASH",
-      verified: true,
-    },
-  });
-  const tracking = await ok("/public/track/" + o.tracking_url.split("/").pop());
-  const replacement = (await ok("/admin/orders")).find(
-    (x: any) => x.id === ret.replacement_id,
-  );
-  const detail = await ok("/admin/orders/" + ret.replacement_id);
-  const money = (await one(
-    store.env.DB,
-    "SELECT COALESCE(SUM(amount),0) AS actual FROM refunds",
-  ))!.actual;
+it.each([1600, 2500, 3300])(
+  "tracking separates credit from money paid back for a replacement at %i",
+  async (price) => {
+    const first = await product("ORIGINAL", 4),
+      second = await product("CAMBIO", 3, price);
+    await open();
+    const o = await ok("/public/orders", pickup([first]));
+    const path = "/admin/orders/" + o.id;
+    await ok(path + "/transition", { status: "CONFIRMED", version: 1 });
+    await ok(path + "/payments", { method: "CASH", verified: true });
+    await ok(path + "/transition", { status: "READY", version: 2 });
+    await ok(path + "/transition", { status: "FULFILLED", version: 3 });
+    const line = (await ok(path)).items[0];
+    const ret = await ok(path + "/returns", {
+      item_id: line.id,
+      quantity: 1,
+      restock: true,
+      reason: "Cambio del producto",
+      exchange: {
+        variant_id: second.variant_id,
+        expected_price: price,
+        expected_difference: price - 2500,
+        method: "CASH",
+        verified: true,
+      },
+    });
+    const tracking = await ok(
+      "/public/track/" + o.tracking_url.split("/").pop(),
+    );
+    const replacement = (await ok("/admin/orders")).find(
+      (x: any) => x.id === ret.replacement_id,
+    );
+    const detail = await ok("/admin/orders/" + ret.replacement_id);
+    const money = (await one(
+      store.env.DB,
+      "SELECT COALESCE(SUM(amount),0) AS actual FROM refunds",
+    ))!.actual;
 
-  expect(money).toBe(0);
-  expect(detail.exchange.credit).toBe(2500);
-  expect(replacement.applied_credit).toBe(2500);
-  expect(tracking).toMatchObject({ refunded_amount: 0, exchange_credit: 2500 });
-});
+    const credit = Math.min(2500, price);
+    const refund = 2500 - credit;
+    expect(money).toBe(refund);
+    expect(detail.exchange.credit).toBe(credit);
+    expect(replacement.applied_credit).toBe(credit);
+    expect(tracking).toMatchObject({
+      refunded_amount: refund,
+      exchange_credit: credit,
+    });
+    const { current } = await ok("/admin/cash/current");
+    expect(current.current_expected).toBe(10000 + price);
+    expect(
+      (await one(
+        store.env.DB,
+        "SELECT COALESCE(SUM(amount),0) AS actual FROM payments WHERE order_id=?",
+        ret.replacement_id,
+      ))!.actual,
+    ).toBe(price - credit);
+  },
+);
 
 it("archived variants have consistent confirmation rules with and without counts", async () => {
   const statuses: number[] = [];
