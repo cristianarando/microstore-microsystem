@@ -43,6 +43,9 @@ export function RegisterCatalog({
         new URLSearchParams({ sellable: "1", category, q: query }),
       revision,
     );
+  // A touch must not start on a stale match and end on a replacement row
+  // when the debounced server request is dispatched.
+  const searching = query !== search.trim();
   const products = data ?? [];
   const words = foldSearch(search.trim()).split(/\s+/),
     items = products.filter(
@@ -91,7 +94,7 @@ export function RegisterCatalog({
         ))}
       </div>
       <ErrorBox message={error} />
-      {loading ? (
+      {loading || searching ? (
         <Loading />
       ) : items.length ? (
         <div className="pos-products">
@@ -135,7 +138,11 @@ export function RegisterCatalog({
           }
         />
       )}
-      <LoadMore hasMore={hasMore} loading={loadingMore} onLoadMore={loadMore} />
+      <LoadMore
+        hasMore={!searching && hasMore}
+        loading={loadingMore}
+        onLoadMore={loadMore}
+      />
     </section>
   );
 }

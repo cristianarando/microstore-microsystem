@@ -107,7 +107,11 @@ export function InventoryPage() {
         </p>
       )}
       {tab === "balances" && can(user, "owner") && <CostReviews />}
-      {tab === "balances" && <BranchStockPanel products={products ?? []} />}
+      {tab === "balances" && (
+        <BranchStockPanel
+          products={search.trim() === debounced ? (products ?? []) : []}
+        />
+      )}
       <div className="tabs">
         <button
           className={tab === "balances" ? "active" : ""}
@@ -134,7 +138,7 @@ export function InventoryPage() {
             Disponibilidad para la venta en esta sucursal
           </span>
         </div>
-        {loading || movementLoading ? (
+        {loading || movementLoading || search.trim() !== debounced ? (
           <Loading />
         ) : error || movementError ? null : !(
             tab === "balances" ? balances : ledger

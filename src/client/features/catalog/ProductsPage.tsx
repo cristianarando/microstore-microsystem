@@ -166,7 +166,7 @@ export function ProductsPage() {
             {items.length} {items.length === 1 ? "variante" : "variantes"}
           </span>
         </div>
-        {loading ? (
+        {loading || search.trim() !== debounced ? (
           <Loading />
         ) : items.length ? (
           <DataTable
@@ -287,7 +287,7 @@ export function ProductsPage() {
           />
         )}
         <LoadMore
-          hasMore={hasMore}
+          hasMore={search.trim() === debounced && hasMore}
           loading={loadingMore}
           onLoadMore={loadMore}
         />
