@@ -9,6 +9,7 @@ export type OrderRequest = {
   customer: { name: string; phone: string };
   delivery_type: string;
   expected_fee: number;
+  branch_id?: string;
   zone_id?: string;
   address: string;
   notes: string;

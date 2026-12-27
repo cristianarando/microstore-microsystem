@@ -71,6 +71,14 @@ orderTransitionRoutes.post("/admin/orders/:id/transition", async (c) => {
       order.status,
     ),
   ];
+  if (body.status === "CONFIRMED") {
+    const valid = `EXISTS(SELECT 1 FROM store_config WHERE id=1
+      AND (payment_cash OR payment_transfer OR payment_qr)
+      AND julianday(?) + pending_expiry_hours/24.0 > julianday('now'))`;
+    if (!(await one(db,"SELECT "+valid+" AS allowed",order.created_at))?.allowed)
+      throw new Problem(409, "CONFIRMATION_CLOSED", "La solicitud venció o no hay medios de cobro habilitados.");
+    statements.push(guard(db,valid,order.created_at));
+  }
   if (body.status === "FULFILLED") {
     statements.push(
       guard(
@@ -89,6 +97,11 @@ orderTransitionRoutes.post("/admin/orders/:id/transition", async (c) => {
   for (const item of items) {
     if (body.status === "CONFIRMED")
       statements.push(
+        guard(
+          db,
+          "EXISTS(SELECT 1 FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=? AND v.active=1 AND p.archived=0)",
+          item.variant_id,
+        ),
         guard(
           db,
           "EXISTS(SELECT 1 FROM branch_inventory WHERE variant_id=? AND available>=?)",
@@ -110,11 +123,6 @@ orderTransitionRoutes.post("/admin/orders/:id/transition", async (c) => {
     }
     if (body.status === "CONFIRMED")
       statements.push(
-        guard(
-          db,
-          "EXISTS(SELECT 1 FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=? AND v.active=1 AND p.archived=0)",
-          item.variant_id,
-        ),
         sql(
           db,
           "UPDATE inventory SET reserved=reserved+? WHERE variant_id=? AND branch_id=active_branch()",

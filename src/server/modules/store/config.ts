@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { mapLocation } from "../../../shared/branch-map";
 import { normalizeMerchantWhatsapp } from "../../../shared/phone";
-import { authorize, text, type AppEnv } from "../../core/contracts";
-import { atomic, guard, one, rows, sql } from "../../core/db";
+import { authorize, Problem, text, type AppEnv } from "../../core/contracts";
+import { atomic, guard, one, replay, rows, sql } from "../../core/db";
 import { key } from "../../core/idempotency";
 
 export const publicStoreRoutes = new Hono<AppEnv>();
@@ -95,11 +95,18 @@ storeConfigRoutes.patch("/config", async (c) => {
       version: z.number().int(),
     })
     .parse(await c.req.json());
+  const operation = key(c);
+  const cached = await replay(c.env.DB,"config",operation,body);
+  if (cached) return c.json(cached);
+  const current = await one(c.env.DB,"SELECT * FROM store_config WHERE id=1");
+  const enabled = { ...current, ...body };
+  if (!(enabled.payment_cash || enabled.payment_transfer || enabled.payment_qr))
+    throw new Problem(422, "PAYMENT_REQUIRED", "Mantén al menos un medio de cobro para poder liquidar pedidos. Puedes pausar los pedidos online o el punto de venta.");
   return c.json(
     await atomic(
       c.env.DB,
       "config",
-      key(c),
+      operation,
       body,
       { ok: true },
       [

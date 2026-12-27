@@ -273,3 +273,134 @@ it("tracking separates exchange credit from money paid back", async () => {
   expect(replacement.applied_credit).toBe(2500);
   expect(tracking).toMatchObject({ refunded_amount: 0, exchange_credit: 2500 });
 });
+
+it("archived variants have consistent confirmation rules with and without counts", async () => {
+  const statuses: number[] = [];
+  for (const counted of [true, false]) {
+    const v = await product(counted ? "STOCK" : "LIBRE", 3);
+    if (!counted)
+      await ok("/admin/products/" + v.id + "/counting", { counted: false });
+    const o = await ok("/public/orders", pickup([v]));
+    await ok("/admin/products/" + v.id + "/archive", {});
+    const result = await request("/admin/orders/" + o.id + "/transition", {
+      version: 1,
+      status: "CONFIRMED",
+    });
+    statuses.push(result.response.status);
+  }
+
+  expect(statuses).toEqual([409, 409]);
+});
+
+it("commitments cannot outlive the configured confirmation window", async () => {
+  const v = await product("HORA", 2);
+  const order = await ok("/public/orders", pickup([v]));
+  const db = store.env.DB;
+  await sql(db, "UPDATE store_config SET pending_expiry_hours=1").run();
+  await sql(
+    db,
+    "UPDATE orders SET created_at=? WHERE id=?",
+    new Date(Date.now() - 2 * 3600000).toISOString(),
+    order.id,
+  ).run();
+  const confirm = await request("/admin/orders/" + order.id + "/transition", {
+    status: "CONFIRMED",
+    version: 1,
+  });
+
+  expect(confirm.response.ok).toBe(false);
+});
+
+it("a pickup quote cannot move silently to another location", async () => {
+  const v = await product("RETIRO", 8),
+    branch = await newBranch();
+  const patch = { method: "PATCH" };
+  await sendUnits(v.variant_id, branch, 2);
+  await ok(
+    "/admin/branches/" + branch,
+    { name: "Sur", ...contact, pickup_enabled: false },
+    patch,
+  );
+  const quoted = await ok("/public/quote", {
+    items: [v],
+    delivery_type: "PICKUP",
+  });
+  await ok(
+    "/admin/branches/" + branch,
+    { name: "Sur", ...contact, pickup_enabled: true },
+    patch,
+  );
+  await ok(
+    "/admin/branches/principal",
+    { name: "Centro", ...contact, pickup_enabled: false },
+    patch,
+  );
+  const result = await request("/public/orders", {
+    ...pickup([v]),
+    expected_fee: quoted.delivery_fee,
+  });
+  expect(quoted.branch_id).toBe("principal");
+  const pinned = await request("/public/orders", {
+    ...pickup([v], quoted.branch_id),
+    expected_fee: quoted.delivery_fee,
+  });
+  expect(pinned.response.status).toBe(422);
+  const moved = result.response.ok
+    ? (await one(
+        store.env.DB,
+        "SELECT branch_id FROM orders WHERE id=?",
+        result.data.id,
+      ))!.branch_id === branch
+    : false;
+
+  expect(moved).toBe(false);
+});
+
+it("online orders have a way to pay when the shop accepts new sales", async () => {
+  const config = await ok("/admin/config");
+  const saving = await request(
+    "/admin/config",
+    {
+      name: config.name,
+      whatsapp: contact.whatsapp,
+      address: contact.address,
+      hours: contact.hours,
+      privacy: config.privacy,
+      terms: config.terms,
+      primary_color: config.primary_color,
+      version: config.version,
+      orders_enabled: true,
+      catalog_enabled: true,
+      pos_enabled: true,
+      payment_cash: false,
+      payment_qr: false,
+      payment_transfer: false,
+    },
+    { method: "PATCH" },
+  );
+  if (!saving.response.ok) {
+    expect([409, 422]).toContain(saving.response.status);
+    return;
+  }
+  const v = await product("MEDIOS", 3);
+  await open();
+  const o = await request("/public/orders", pickup([v]));
+  if (!o.response.ok) {
+    expect([409, 422]).toContain(o.response.status);
+    return;
+  }
+  const path = "/admin/orders/" + o.data.id;
+  await ok(path + "/transition", { version: 1, status: "CONFIRMED" });
+  const results = [];
+  for (const m of ["CASH", "BANK_QR", "BANK_TRANSFER"]) {
+    const attempt = await request(path + "/payments", {
+      method: m,
+      verified: true,
+    });
+    results.push(attempt.data.code ?? attempt.response.status);
+  }
+  const stock = await one(store.env.DB, "SELECT reserved FROM inventory");
+
+  expect(stock?.reserved).toBe(1);
+  expect(results.every((r) => r === "PAYMENT_DISABLED")).toBe(false);
+});

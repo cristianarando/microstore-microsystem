@@ -19,7 +19,7 @@ import { basket, type CartItem } from "../checkout/cart";
 import type { Offer } from "./shop-types";
 import type { OrderRequest } from "./use-order-submission";
 
-type Quote = { total: number; subtotal: number; delivery_fee: number };
+type Quote = { branch_id: string; total: number; subtotal: number; delivery_fee: number };
 type Zone = { id: string; name: string; fee: number };
 
 export function CheckoutForm({
@@ -68,7 +68,7 @@ export function CheckoutForm({
   const signature = JSON.stringify({
     items: basket(cart),
     delivery_type: type,
-    ...(type === "PICKUP" && pickupId && pickups.length > 1
+    ...(type === "PICKUP" && pickupId
       ? { branch_id: pickupId }
       : {}),
     ...(type === "DELIVERY" ? { zone_id: zone } : {}),
@@ -164,9 +164,7 @@ export function CheckoutForm({
             phone,
           },
           delivery_type: type,
-          ...(type === "PICKUP" && pickupId && pickups.length > 1
-            ? { branch_id: pickupId }
-            : {}),
+          branch_id: quote.branch_id,
           expected_fee: quote.delivery_fee,
           ...(type === "DELIVERY" ? { zone_id: zone } : {}),
           address: type === "DELIVERY" ? address : "",

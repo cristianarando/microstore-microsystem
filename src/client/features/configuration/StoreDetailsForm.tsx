@@ -33,6 +33,8 @@ export function StoreDetailsForm({
         key={formKey}
         submitDisabled={!owner}
         onSubmit={async (f) => {
+          if (!["payment_cash","payment_qr","payment_transfer"].some(key=>f.has(key)))
+            throw new Error("Mantén al menos un medio de cobro. Puedes pausar los pedidos online o el punto de venta.");
           const rawWhatsapp = fstr(f, "whatsapp");
           await command(
             "/admin/config",

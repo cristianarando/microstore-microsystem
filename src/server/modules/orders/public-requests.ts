@@ -36,7 +36,7 @@ async function fulfillmentBranch(
       ? [body.zone_id ?? ""]
       : [body.branch_id ?? null, body.branch_id ?? null]),
   );
-  if (branches.length !== 1)
+  if (branches.length !== 1 || (body.branch_id && body.branch_id !== branches[0].id))
     throw new Problem(
       422,
       "DELIVERY_INVALID",
@@ -77,6 +77,10 @@ publicOrderRoutes.post("/orders", async (c) => {
       "ORDERS_DISABLED",
       "Los pedidos online están deshabilitados.",
     );
+  if (!(config.payment_cash || config.payment_transfer || config.payment_qr))
+    throw new Problem(409, "PAYMENT_REQUIRED", "La tienda no tiene medios de pago disponibles.");
+  if (body.delivery_type==="PICKUP" && body.expected_fee!==undefined && !body.branch_id)
+    throw new Problem(409, "DELIVERY_INVALID", "Actualiza la cotización para confirmar la sucursal de retiro.");
   const branch = await fulfillmentBranch(db, body);
   return branchContext.run(branch.id, async () => {
     if (!/^591[67]\d{7}$/.test(branch.whatsapp))
@@ -305,6 +309,7 @@ publicOrderRoutes.post("/quote", async (c) => {
   if (
     !config?.catalog_enabled ||
     !config.orders_enabled ||
+    !(config.payment_cash || config.payment_transfer || config.payment_qr) ||
     config.maintenance_mode
   )
     throw new Problem(
@@ -350,6 +355,7 @@ publicOrderRoutes.post("/quote", async (c) => {
       0,
     );
     return c.json({
+      branch_id: branch.id,
       subtotal,
       delivery_fee: fee,
       total: subtotal + fee,
