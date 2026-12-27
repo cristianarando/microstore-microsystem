@@ -15,6 +15,7 @@ Generated automatically from all checked-in SQL migrations using a fresh in-memo
 - [drizzle/0008_lifecycle_controls.sql](../../drizzle/0008_lifecycle_controls.sql)
 - [drizzle/0009_branches.sql](../../drizzle/0009_branches.sql)
 - [drizzle/0010_register_and_inventory.sql](../../drizzle/0010_register_and_inventory.sql)
+- [drizzle/0011_audit_branch.sql](../../drizzle/0011_audit_branch.sql)
 
 ## account_security
 
@@ -73,17 +74,20 @@ Indexes:
 | `entity_id` | TEXT | Yes | — | — |
 | `request_id` | TEXT | Yes | — | — |
 | `created_at` | TEXT | Yes | — | — |
+| `branch_id` | TEXT | No | — | — |
 
 Foreign keys:
 
+- `branch_id` → `branches.id`; update NO ACTION, delete NO ACTION.
 - `actor_id` → `users.id`; update NO ACTION, delete NO ACTION.
 
 ```sql
-CREATE TABLE audit_logs (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE audit_logs (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL, branch_id TEXT REFERENCES branches(id));
 ```
 
 Indexes:
 
+- `audit_by_branch`: `CREATE INDEX audit_by_branch ON audit_logs(branch_id,created_at)`
 - `audit_date`: `CREATE INDEX audit_date ON audit_logs(created_at)`
 - `sqlite_autoindex_audit_logs_1` (SQLite constraint index)
 
@@ -320,6 +324,7 @@ CREATE TABLE exchanges(return_id TEXT PRIMARY KEY REFERENCES returns(id), new_or
 
 Indexes:
 
+- `exchanges_by_replacement`: `CREATE INDEX exchanges_by_replacement ON exchanges(new_order_id)`
 - `sqlite_autoindex_exchanges_1` (SQLite constraint index)
 - `sqlite_autoindex_exchanges_2` (SQLite constraint index)
 

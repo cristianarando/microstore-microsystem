@@ -30,7 +30,7 @@ export async function maintenance(env: Bindings) {
     while (true) {
       const candidates = await rows(
         env.DB,
-        "SELECT id FROM orders WHERE status='PENDING_CONFIRMATION' AND created_at<? ORDER BY created_at,id LIMIT 100",
+        "SELECT id FROM orders WHERE status='PENDING_CONFIRMATION' AND created_at<=? ORDER BY created_at,id LIMIT 100",
         cutoff,
       );
       if (!candidates.length) break;
@@ -50,7 +50,7 @@ export async function maintenance(env: Bindings) {
         ),
         sql(
           env.DB,
-          "INSERT INTO audit_logs SELECT lower(hex(randomblob(16))),NULL,'pending-expired',id,lower(hex(randomblob(16))),? FROM orders WHERE " +
+          "INSERT INTO audit_logs(id,actor_id,action,entity_id,request_id,created_at,branch_id) SELECT lower(hex(randomblob(16))),NULL,'pending-expired',id,lower(hex(randomblob(16))),?,branch_id FROM orders WHERE " +
             eligible,
           time,
           ...ids,

@@ -3,7 +3,6 @@ import { can, useApp } from "../../core/context";
 import { date } from "../../core/format";
 import { useData, useDebouncedValue, usePagedData } from "../../core/hooks";
 import { auditLabel } from "../../../shared/audit-labels";
-import { foldSearch } from "../../../shared/product-search";
 import {
   Button,
   DataTable,
@@ -50,25 +49,7 @@ export function AuditPage() {
     validDates ? "/admin/audit" + (qs ? "?" + qs : "") : null,
     revision,
   );
-  const query = foldSearch(search.trim());
-  const items =
-    data?.filter((a) => {
-      if (actorId === "public" && a.actor_id) return false;
-      if (actorId && actorId !== "public" && a.actor_id !== actorId)
-        return false;
-      return (
-        !query ||
-        foldSearch(
-          a.action +
-            " " +
-            auditLabel(a.action) +
-            " " +
-            (a.actor ?? "Cliente online") +
-            " " +
-            a.entity_id,
-        ).includes(query)
-      );
-    }) ?? [];
+  const items = data ?? [];
   const hasFilters = Boolean(search || actorId || start || end);
 
   return (
@@ -92,6 +73,8 @@ export function AuditPage() {
           >
             <option value="">Todas las personas</option>
             <option value="public">Cliente online</option>
+            <option value="system">Sistema</option>
+            <option value="unknown">Origen sin registrar</option>
             {team?.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
@@ -139,10 +122,20 @@ export function AuditPage() {
               {items.map((a) => (
                 <tr key={a.id}>
                   <td>{date(a.created_at)}</td>
-                  <td>{a.actor ?? "Cliente online"}</td>
+                  <td>
+                    {a.actor ??
+                      (a.source === "public"
+                        ? "Cliente online"
+                        : a.source === "system"
+                          ? "Sistema"
+                          : "Origen sin registrar")}
+                    {a.branch_name && <small>{a.branch_name}</small>}
+                  </td>
                   <td>{auditLabel(a.action)}</td>
                   <td className="mono">{a.entity_id.slice(0, 12)}…</td>
-                  <td className="mono">{a.request_id.slice(0, 8)}</td>
+                  <td className="mono" title={a.request_id}>
+                    {a.request_id.slice(0, 8)}
+                  </td>
                 </tr>
               ))}
             </DataTable>

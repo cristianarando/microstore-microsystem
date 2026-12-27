@@ -113,7 +113,7 @@ export async function confirmMfa(c: Context<AppEnv>) {
     sql(c.env.DB, "DELETE FROM transaction_guards"),
     sql(
       c.env.DB,
-      "INSERT INTO audit_logs VALUES(?,?,?,?,?,?)",
+      "INSERT INTO audit_logs(id,actor_id,action,entity_id,request_id,created_at) VALUES(?,?,?,?,?,?)",
       uid(),
       user.id,
       "mfa-enable",
@@ -188,7 +188,7 @@ export async function renewRecoveryCodes(c: Context<AppEnv>) {
     sql(c.env.DB, "DELETE FROM transaction_guards"),
     sql(
       c.env.DB,
-      "INSERT INTO audit_logs VALUES(?,?,?,?,?,?)",
+      "INSERT INTO audit_logs(id,actor_id,action,entity_id,request_id,created_at) VALUES(?,?,?,?,?,?)",
       uid(),
       user.id,
       "recovery-codes-renewed",

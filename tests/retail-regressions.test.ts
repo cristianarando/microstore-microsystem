@@ -1,3 +1,4 @@
+import { runDailyTasks } from "../src/server";
 import { api } from "../src/client/core/api";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testStore, type TestStore } from "./helpers/store";
@@ -603,4 +604,34 @@ it("POS product loading includes the oldest of 5101 real SQLite variants", async
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("the audit log rejects invalid dates consistently with reports", async () => {
+  const audit = await request("/admin/audit?start=2026-02-30");
+  const reports = await request("/admin/reports?start=2026-02-30");
+
+  expect(reports.response.status).toBe(422);
+  expect(audit.response.status).toBe(422);
+});
+
+it("expirations by the scheduler are not attributed to the online customer", async () => {
+  const v = await product("CADUCA", 3);
+  const order = await ok("/public/orders", pickup([v]));
+  await sql(
+    store.env.DB,
+    "UPDATE orders SET created_at=? WHERE id=?",
+    "2020-01-01T05:00:00.000Z",
+    order.id,
+  ).run();
+  await runDailyTasks(store.env);
+  const events = await ok("/admin/audit?actor_id=public");
+  const actions = events.map((e: any) => e.action);
+
+  expect(actions).not.toContain("pending-expired");
+  const eventsBySystem = await ok("/admin/audit?actor_id=system");
+  expect(eventsBySystem[0]).toMatchObject({
+    source: "system",
+    branch_id: "principal",
+    action: "pending-expired",
+  });
 });

@@ -137,13 +137,14 @@ export async function atomic(
       sql(db, "DELETE FROM transaction_guards"),
       sql(
         db,
-        "INSERT INTO audit_logs VALUES(?,?,?,?,?,?)",
+        "INSERT INTO audit_logs(id,actor_id,action,entity_id,request_id,created_at,branch_id) VALUES(?,?,?,?,?,?,?)",
         uid(),
         actor?.id ?? null,
         scope,
         entityId,
         requestId,
         now(),
+        scope.startsWith("branch-") ? entityId : branchContext.getStore() ?? null,
       ),
     ]);
     return result;

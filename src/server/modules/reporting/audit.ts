@@ -1,10 +1,14 @@
+import { z } from "zod";
 import { Hono } from "hono";
 import { auditLabels } from "../../../shared/audit-labels";
 import { foldSearch } from "../../../shared/product-search";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
 import { pageRows, searchWords } from "../../core/pagination";
 
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const isoDate = z.iso.date();
+const source = `CASE WHEN a.actor_id IS NOT NULL THEN 'staff'
+  WHEN a.action='public-order' THEN 'public'
+  WHEN a.action='pending-expired' THEN 'system' ELSE 'unknown' END`;
 
 function boliviaDayStart(day: string) {
   const date = new Date(day + "T00:00:00-04:00");
@@ -20,7 +24,10 @@ auditRoutes.get("/audit", async (c) => {
   const start = c.req.query("start")?.trim() || "",
     end = c.req.query("end")?.trim() || "",
     actorId = c.req.query("actor_id")?.trim() || "";
-  if ((start && !isoDate.test(start)) || (end && !isoDate.test(end)))
+  if (
+    (start && !isoDate.safeParse(start).success) ||
+    (end && !isoDate.safeParse(end).success)
+  )
     throw new Problem(422, "DATE_INVALID", "Usa fechas en formato AAAA-MM-DD.");
   if (start && end && start > end)
     throw new Problem(
@@ -36,10 +43,13 @@ auditRoutes.get("/audit", async (c) => {
   }
   if (end) {
     predicates.push("a.created_at < ?");
-    params.push(new Date(boliviaDayStart(end).getTime() + 86400000).toISOString());
+    params.push(
+      new Date(boliviaDayStart(end).getTime() + 86400000).toISOString(),
+    );
   }
-  if (actorId === "public") {
-    predicates.push("a.actor_id IS NULL");
+  if (actorId === "public" || actorId === "system" || actorId === "unknown") {
+    predicates.push(`(${source})=?`);
+    params.push(actorId);
   } else if (actorId) {
     predicates.push("a.actor_id = ?");
     params.push(actorId);
@@ -68,7 +78,7 @@ auditRoutes.get("/audit", async (c) => {
     await pageRows(
       c,
       c.env.DB,
-      `SELECT a.*,u.name AS actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id${where} ORDER BY a.created_at DESC LIMIT 300`,
+      `SELECT a.*,u.name AS actor,${source} AS source,b.name AS branch_name FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id LEFT JOIN branches b ON b.id=a.branch_id${where} ORDER BY a.created_at DESC LIMIT 300`,
       ...params,
     ),
   );

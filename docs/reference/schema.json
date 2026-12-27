@@ -43,6 +43,10 @@
     {
       "file": "drizzle/0010_register_and_inventory.sql",
       "sha256": "441ff57fee0ccc0fb0d2800b0399f0f4cc39b7e3ad4a8d8ef920b2525c3b8531"
+    },
+    {
+      "file": "drizzle/0011_audit_branch.sql",
+      "sha256": "9121dc98991e637441c560be41e7c502cfad9a4f599209c9da900653e12623e3"
     }
   ],
   "tables": [
@@ -248,11 +252,29 @@
           "notnull": 1,
           "dflt_value": null,
           "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "branch_id",
+          "type": "TEXT",
+          "notnull": 0,
+          "dflt_value": null,
+          "pk": 0
         }
       ],
       "foreignKeys": [
         {
           "id": 0,
+          "seq": 0,
+          "table": "branches",
+          "from": "branch_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
           "seq": 0,
           "table": "users",
           "from": "actor_id",
@@ -263,6 +285,10 @@
         }
       ],
       "indexes": [
+        {
+          "name": "audit_by_branch",
+          "sql": "CREATE INDEX audit_by_branch ON audit_logs(branch_id,created_at)"
+        },
         {
           "name": "audit_date",
           "sql": "CREATE INDEX audit_date ON audit_logs(created_at)"
@@ -282,7 +308,7 @@
           "sql": "CREATE TRIGGER audit_immutable_update BEFORE UPDATE ON audit_logs BEGIN SELECT RAISE(ABORT,'IMMUTABLE_AUDIT'); END"
         }
       ],
-      "createSql": "CREATE TABLE audit_logs (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL)"
+      "createSql": "CREATE TABLE audit_logs (id TEXT PRIMARY KEY, actor_id TEXT REFERENCES users(id), action TEXT NOT NULL, entity_id TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL, branch_id TEXT REFERENCES branches(id))"
     },
     {
       "name": "backup_runs",
@@ -925,6 +951,10 @@
         }
       ],
       "indexes": [
+        {
+          "name": "exchanges_by_replacement",
+          "sql": "CREATE INDEX exchanges_by_replacement ON exchanges(new_order_id)"
+        },
         {
           "name": "sqlite_autoindex_exchanges_1",
           "sql": null

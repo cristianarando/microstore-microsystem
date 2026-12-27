@@ -6,6 +6,10 @@ export function validateSnapshot(
   currentSchema: Record<string, string[]>,
   expectedSource: string,
 ) {
+  const beforeAuditBranch = {
+    ...currentSchema,
+    audit_logs: currentSchema.audit_logs.filter((col) => col !== "branch_id"),
+  };
   const beforeBranches = Object.fromEntries(
     Object.entries(currentSchema)
       .filter(
@@ -75,6 +79,7 @@ export function validateSnapshot(
     snapshot.source_installation !== expectedSource ||
     ![
       currentSchema,
+      beforeAuditBranch,
       beforeBranches,
       beforeLifecycle,
       beforeMap,

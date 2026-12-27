@@ -63,7 +63,7 @@
     "method": "GET",
     "path": "/api/v1/admin/audit",
     "source": "src/server/modules/reporting/audit.ts",
-    "line": 18
+    "line": 22
   },
   {
     "method": "GET",
@@ -99,19 +99,19 @@
     "method": "GET",
     "path": "/api/v1/admin/branches",
     "source": "src/server/modules/store/branches.ts",
-    "line": 61
+    "line": 86
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/branches",
     "source": "src/server/modules/store/branches.ts",
-    "line": 141
+    "line": 173
   },
   {
     "method": "PATCH",
     "path": "/api/v1/admin/branches/:id",
     "source": "src/server/modules/store/branches.ts",
-    "line": 142
+    "line": 174
   },
   {
     "method": "GET",
@@ -237,13 +237,13 @@
     "method": "DELETE",
     "path": "/api/v1/admin/delivery-zones/:id",
     "source": "src/server/modules/store/delivery-zones.ts",
-    "line": 130
+    "line": 131
   },
   {
     "method": "PATCH",
     "path": "/api/v1/admin/delivery-zones/:id",
     "source": "src/server/modules/store/delivery-zones.ts",
-    "line": 94
+    "line": 95
   },
   {
     "method": "POST",
@@ -363,7 +363,7 @@
     "method": "POST",
     "path": "/api/v1/admin/orders/:id/returns",
     "source": "src/server/modules/orders/returns.ts",
-    "line": 11
+    "line": 12
   },
   {
     "method": "POST",
@@ -447,25 +447,25 @@
     "method": "GET",
     "path": "/api/v1/admin/purchases",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 160
+    "line": 161
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 183
+    "line": 184
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases/:id/cancel-remainder",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 359
+    "line": 350
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/purchases/:id/receive",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 268
+    "line": 269
   },
   {
     "method": "GET",
@@ -489,97 +489,97 @@
     "method": "POST",
     "path": "/api/v1/admin/stock-counts",
     "source": "src/server/modules/inventory/counts.ts",
-    "line": 28
+    "line": 29
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/stock-counts/:id/apply",
     "source": "src/server/modules/inventory/counts.ts",
-    "line": 63
+    "line": 64
   },
   {
     "method": "GET",
     "path": "/api/v1/admin/suppliers",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 10
+    "line": 11
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/suppliers",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 20
+    "line": 21
   },
   {
     "method": "DELETE",
     "path": "/api/v1/admin/suppliers/:id",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 118
+    "line": 119
   },
   {
     "method": "PATCH",
     "path": "/api/v1/admin/suppliers/:id",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 54
+    "line": 55
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/suppliers/:id/status",
     "source": "src/server/modules/inventory/purchases.ts",
-    "line": 90
+    "line": 91
   },
   {
     "method": "GET",
     "path": "/api/v1/admin/team",
     "source": "src/server/modules/team/routes.ts",
-    "line": 54
+    "line": 55
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team",
     "source": "src/server/modules/team/routes.ts",
-    "line": 64
+    "line": 65
   },
   {
     "method": "DELETE",
     "path": "/api/v1/admin/team/:id",
     "source": "src/server/modules/team/routes.ts",
-    "line": 180
+    "line": 186
   },
   {
     "method": "PATCH",
     "path": "/api/v1/admin/team/:id",
     "source": "src/server/modules/team/routes.ts",
-    "line": 113
+    "line": 119
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team/:id/password",
     "source": "src/server/modules/team/routes.ts",
-    "line": 269
+    "line": 275
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/team/:id/status",
     "source": "src/server/modules/team/routes.ts",
-    "line": 230
+    "line": 236
   },
   {
     "method": "GET",
     "path": "/api/v1/admin/transfers",
     "source": "src/server/modules/inventory/transfers.ts",
-    "line": 19
+    "line": 20
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/transfers",
     "source": "src/server/modules/inventory/transfers.ts",
-    "line": 28
+    "line": 30
   },
   {
     "method": "POST",
     "path": "/api/v1/admin/transfers/:id/receive",
     "source": "src/server/modules/inventory/transfers.ts",
-    "line": 76
+    "line": 78
   },
   {
     "method": "POST",
@@ -708,6 +708,12 @@
     "line": 23
   },
   {
+    "method": "DELETE",
+    "path": "/api/v1/pos/held/:id",
+    "source": "src/server/modules/pos/held.ts",
+    "line": 67
+  },
+  {
     "method": "POST",
     "path": "/api/v1/pos/review",
     "source": "src/server/modules/pos/routes.ts",
@@ -759,7 +765,7 @@
     "method": "POST",
     "path": "/api/v1/public/quote",
     "source": "src/server/modules/orders/public-requests.ts",
-    "line": 294
+    "line": 298
   },
   {
     "method": "GET",
@@ -777,7 +783,7 @@
     "method": "GET",
     "path": "/api/v1/public/track/:token",
     "source": "src/server/modules/orders/public-requests.ts",
-    "line": 243
+    "line": 247
   },
   {
     "method": "GET",
