@@ -26,12 +26,14 @@ export function PosCheckout({
   onConflict,
   restored,
   pendingSince,
+  lookup,
   onClose,
   onSend,
 }: {
   review: Pick<RegisterReview, "session_id" | "methods">;
   restored: PosPayload | null;
   pendingSince?: string;
+  lookup: { recorded: boolean; code?: string } | null;
   onConflict: (error: ApiError) => void;
   items: CartItem[];
   total: number;
@@ -176,10 +178,21 @@ export function PosCheckout({
                 Intento del {date(pendingSince)} · {money(net)}.{" "}
               </strong>
             )}
-            Falta confirmar si se registró la venta. Al recuperar la conexión,
-            pulsa Verificar cobro. Si ya se guardó, verás el comprobante
-            original. Si quedó sin registrar, se completará una sola vez. No
-            vuelvas a pedir el pago.
+            {lookup?.recorded ? (
+              <>
+                Falta confirmar el comprobante en este dispositivo. La venta{" "}
+                {lookup.code} ya está registrada. Pulsa Verificar cobro para
+                recuperarla.
+              </>
+            ) : (
+              <>
+                Falta confirmar si se registró la venta.{" "}
+                {lookup && "La última consulta no encontró el comprobante. "}Al
+                recuperar la conexión, pulsa Verificar cobro. Se usará la
+                operación original para completar la venta una sola vez.
+              </>
+            )}{" "}
+            No vuelvas a pedir el pago.
           </p>
         )}
         <fieldset className="payment-fields" disabled={busy || !!locked}>

@@ -947,3 +947,37 @@ it("reconciles each register independently and opens only operations in the sele
     422,
   );
 });
+
+it("probes a retained checkout without creating another sale or disclosing it across branches", async () => {
+  const v = await product("RECOVER", 3);
+  const branch = await newBranch();
+  await open();
+  const body = sale([v]),
+    key = crypto.randomUUID();
+  const actor = (await ok("/auth/me")).id;
+  const probe = async (location = "principal", cashier = actor) =>
+    store.fetch(
+      new Request(origin + "/api/v1/pos/checkout/status", {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: {
+          Origin: origin,
+          Cookie: cookie,
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+          "X-Checkout-Actor": cashier,
+          "X-Branch-Id": location,
+        },
+      }),
+    );
+  expect(await (await probe()).json()).toEqual({ recorded: false });
+  expect(await rows(store.env.DB, "SELECT id FROM orders")).toHaveLength(0);
+  const result = await ok("/pos/checkout", body, { key });
+  expect(await (await probe()).json()).toEqual({
+    recorded: true,
+    code: result.code,
+  });
+  expect((await probe(branch)).status).toBe(409);
+  expect((await probe("principal", "other")).status).toBe(409);
+  expect(await rows(store.env.DB, "SELECT id FROM orders")).toHaveLength(1);
+});

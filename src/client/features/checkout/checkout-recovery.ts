@@ -69,6 +69,40 @@ export function useCheckoutRecovery<T>(
 ) {
   const [pending, setPending] = useState<Attempt<T> | null>(null);
   const [error, setError] = useState("");
+  const [lookup, setLookup] = useState<{
+    id: string;
+    recorded: boolean;
+    code?: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!pending || !actor || path !== "/pos/checkout") return;
+    const controller = new AbortController();
+    const check = () => {
+      void api<{ recorded: boolean; code?: string }>(path + "/status", {
+        method: "POST",
+        body: JSON.stringify(pending.body),
+        headers: { "Idempotency-Key": pending.id, "X-Checkout-Actor": actor },
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(10000),
+        ]),
+      })
+        .then((result) => {
+          if (!controller.signal.aborted)
+            setLookup({ id: pending.id, ...result });
+        })
+        .catch(() => {
+          // A failed status probe never changes the retained checkout.
+          if (!controller.signal.aborted) setLookup(null);
+        });
+    };
+    check();
+    window.addEventListener("online", check);
+    return () => {
+      controller.abort();
+      window.removeEventListener("online", check);
+    };
+  }, [pending, actor, path]);
   const notifier = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
     let active = true;
@@ -153,6 +187,7 @@ export function useCheckoutRecovery<T>(
   return {
     pending: pending?.body ?? null,
     pendingSince: pending?.startedAt,
+    lookup: pending && lookup?.id === pending.id ? lookup : null,
     submit,
     error,
   };

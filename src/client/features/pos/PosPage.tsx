@@ -61,6 +61,7 @@ export function PosPage() {
   const {
     pending: restored,
     pendingSince,
+    lookup,
     submit: sendCheckout,
     error: recoveryError,
   } = useCheckoutRecovery<PosPayload>(
@@ -411,6 +412,7 @@ export function PosPage() {
           }
           restored={restored}
           pendingSince={pendingSince}
+          lookup={lookup}
           onConflict={(err) => {
             setReview(null);
             setSection("sale");

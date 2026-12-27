@@ -41,6 +41,22 @@ posRoutes.post("/pos/review", async (c) => {
   return c.json({ session_id: session.id, offers, methods });
 });
 
+// A status probe never submits a sale. Match the same cashier, request key,
+// canonical checkout body and active branch before revealing a receipt code.
+posRoutes.post("/pos/checkout/status", async (c) => {
+  const user = c.get("user");
+  authorize(user, "sales");
+  if (c.req.header("X-Checkout-Actor") !== user.id)
+    throw new Problem(409, "CHECKOUT_ACTOR_CHANGED", "Vuelve con el vendedor que inició el cobro.");
+  const body = pos.parse(await c.req.json());
+  const saved = await replay(c.env.DB, "pos:" + user.id, key(c), body);
+  if (!saved) return c.json({ recorded: false });
+  const record = await one(c.env.DB, "SELECT code FROM branch_orders WHERE id=? AND actor_id=? AND channel='POS'", saved.id, user.id);
+  if (!record)
+    throw new Problem(409, "CHECKOUT_BRANCH", "Verifica el cobro en la sucursal original.");
+  return c.json({ recorded: true, code: record.code });
+});
+
 posRoutes.post("/pos/checkout", async (c) => {
   const user = c.get("user");
   const expectedActor = c.req.header("X-Checkout-Actor");
