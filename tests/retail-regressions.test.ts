@@ -404,3 +404,50 @@ it("online orders have a way to pay when the shop accepts new sales", async () =
   expect(stock?.reserved).toBe(1);
   expect(results.every((r) => r === "PAYMENT_DISABLED")).toBe(false);
 });
+
+it("replaying the same employee creation returns its original result", async () => {
+  const params = {
+    name: "Replica",
+    email: "example@example.org",
+    password,
+    role: "SELLER",
+  };
+  const options = { key: crypto.randomUUID() };
+  const target = await ok("/admin/team", params, options);
+  const replay = await request("/admin/team", params, options);
+
+  expect(replay.data.id === target.id).toBe(true);
+});
+
+it("updating a missing delivery zone reports that the change did not apply", async () => {
+  const z = await ok("/admin/delivery-zones", { name: "Norte", fee: 1000 });
+  await ok("/admin/delivery-zones/" + z.id, {}, { method: "DELETE" });
+  const toggle = await request("/admin/delivery-zones/" + z.id + "/toggle", {
+    active: true,
+  });
+
+  expect([404, 409]).toContain(toggle.response.status);
+});
+
+it("suppliers used by another location are marked as having history", async () => {
+  const branch = await newBranch(),
+    v = await product("COMPRA", 1);
+  const s = await ok("/admin/suppliers", { name: "Regional", phone: "" });
+  await ok(
+    "/admin/purchases",
+    {
+      supplier_id: s.id,
+      items: [{ variant_id: v.variant_id, quantity: 2, cost: 500 }],
+    },
+    { branch },
+  );
+  const before = (await ok("/admin/suppliers"))[0];
+  const result = await request(
+    "/admin/suppliers/" + s.id,
+    {},
+    { method: "DELETE" },
+  );
+
+  expect(before).toMatchObject({ purchase_count: 0, has_history: 1 });
+  expect(result.data.code).toBe("SUPPLIER_HAS_PURCHASES");
+});

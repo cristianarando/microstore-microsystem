@@ -13,7 +13,7 @@ purchaseRoutes.get("/suppliers", async (c) => {
   return c.json(
     await rows(
       c.env.DB,
-      "SELECT s.*,(SELECT COUNT(*) FROM branch_purchases p WHERE p.supplier_id=s.id) AS purchase_count FROM suppliers s ORDER BY s.active DESC, s.name ASC",
+      "SELECT s.*,(SELECT COUNT(*) FROM branch_purchases p WHERE p.supplier_id=s.id) AS purchase_count,EXISTS(SELECT 1 FROM purchases p WHERE p.supplier_id=s.id) AS has_history FROM suppliers s ORDER BY s.active DESC, s.name ASC",
     ),
   );
 });
@@ -126,7 +126,7 @@ purchaseRoutes.delete("/suppliers/:id", async (c) => {
   if (
     await one(
       db,
-      "SELECT id FROM branch_purchases WHERE supplier_id=? LIMIT 1",
+      "SELECT id FROM purchases WHERE supplier_id=? LIMIT 1",
       id,
     )
   )
@@ -145,7 +145,7 @@ purchaseRoutes.delete("/suppliers/:id", async (c) => {
       [
         guard(
           db,
-          "EXISTS(SELECT 1 FROM suppliers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM branch_purchases WHERE supplier_id=?)",
+          "EXISTS(SELECT 1 FROM suppliers WHERE id=?) AND NOT EXISTS(SELECT 1 FROM purchases WHERE supplier_id=?)",
           id,
           id,
         ),

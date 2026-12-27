@@ -77,6 +77,7 @@ deliveryZoneRoutes.post("/delivery-zones/:id/toggle", async (c) => {
       body,
       { ok: true },
       [
+        guard(c.env.DB, "EXISTS(SELECT 1 FROM delivery_zones WHERE id=? AND branch_id=active_branch())", id),
         sql(
           c.env.DB,
           "UPDATE delivery_zones SET active=? WHERE id=? AND branch_id=active_branch()",

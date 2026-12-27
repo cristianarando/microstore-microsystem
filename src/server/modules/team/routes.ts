@@ -7,6 +7,7 @@ import {
   guard,
   now,
   one,
+  replay,
   rotateCredentials,
   rows,
   sql,
@@ -77,6 +78,11 @@ teamRoutes.post("/team", async (c) => {
       })
       .parse(await c.req.json()),
     id = uid();
+  const operation = key(c);
+  const scope = "team-create:" + user.id;
+  const fingerprint = await credentialFingerprint(c.env.AUTH_SECRET, body);
+  const cached = await replay(c.env.DB, scope, operation, fingerprint);
+  if (cached) return c.json(cached);
   if (await one(c.env.DB, "SELECT id FROM users WHERE email=?", body.email))
     throw new Problem(
       409,
@@ -86,9 +92,9 @@ teamRoutes.post("/team", async (c) => {
   return c.json(
     await atomic(
       c.env.DB,
-      "team-create:" + user.id,
-      key(c),
-      await credentialFingerprint(c.env.AUTH_SECRET, body),
+      scope,
+      operation,
+      fingerprint,
       { id },
       [
         sql(

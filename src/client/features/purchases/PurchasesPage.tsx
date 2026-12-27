@@ -176,7 +176,7 @@ export function PurchasesPage() {
                         )
                       }
                     />
-                    {!s.purchase_count && (
+                    {!s.has_history && (
                       <IconActionButton
                         label="Eliminar"
                         tone="danger"
