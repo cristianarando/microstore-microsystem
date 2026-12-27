@@ -38,6 +38,15 @@ export function ReportsPage() {
     if (all && resource !== "audit") params.set("consolidated", "1");
     return branchUrl(exportPath + (params.size ? "?" + params : ""));
   };
+  const canSummarize = [
+    "orders",
+    "payments",
+    "expenses",
+    "returns",
+    "refunds",
+  ].includes(resource);
+  const reportParams = new URLSearchParams({ format: "report", start, end });
+  if (all) reportParams.set("consolidated", "1");
   const selected = store?.branches?.find(
     (b: { id: string }) => b.id === (clientBranch() ?? "principal"),
   );
@@ -307,7 +316,7 @@ export function ReportsPage() {
           title="Exportar mis datos"
           description={
             scope +
-            " · Historial completo, independiente de las fechas del reporte. JSON o CSV."
+            " · JSON y CSV incluyen el historial completo. El resumen usa las fechas del reporte y solo cuenta ventas entregadas."
           }
         >
           <div className="inline-form">
@@ -341,6 +350,15 @@ export function ReportsPage() {
               <Download size={16} />
               Descargar CSV
             </a>
+            {validDates && canSummarize && (
+              <a
+                className="button secondary"
+                href={branchUrl(exportPath + "?" + reportParams)}
+                download
+              >
+                <Download size={16} /> Resumen y detalle del período (JSON)
+              </a>
+            )}
           </div>
         </Panel>
       )}

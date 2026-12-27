@@ -730,6 +730,44 @@ it("an installation-wide export should agree with a consolidated report", async 
   expect(local).toHaveLength(1);
   expect(all).toHaveLength(report.count);
   expect(all[0].branch_id).toBe(branch);
+  for (const resource of [
+    "orders",
+    "payments",
+    "returns",
+    "refunds",
+    "expenses",
+  ]) {
+    const summary = await ok(
+      "/admin/exports/" +
+        resource +
+        "?consolidated=1&format=report&start=" +
+        report.start +
+        "&end=" +
+        report.end,
+    );
+    const hasSale = ["orders", "payments"].includes(resource);
+    expect(summary.rows.length).toBe(hasSale ? 1 : 0);
+    expect(summary.summary).toEqual({
+      count: summary.rows.length,
+      cents: hasSale ? "2500" : "0",
+      by_branch: hasSale
+        ? [{ branch_id: branch, count: 1, cents: "2500" }]
+        : [],
+    });
+    expect(summary.metadata).toMatchObject({
+      scope: "all",
+      start: report.start,
+      end: report.end,
+      version: 2,
+    });
+  }
+  expect(
+    (
+      await request(
+        "/admin/exports/payments?format=report&start=2026-02-30&end=2026-03-01",
+      )
+    ).response.status,
+  ).toBe(422);
   expect(await ok("/admin/exports/products?consolidated=1")).toHaveLength(2);
 });
 
