@@ -2,7 +2,7 @@ import { runDailyTasks } from "../src/server";
 import { api } from "../src/client/core/api";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testStore, type TestStore } from "./helpers/store";
-import { one, sql } from "../src/server/core/db";
+import { one, rows, sql } from "../src/server/core/db";
 import { mapCsv, openCsv } from "../src/client/features/catalog/catalog-csv";
 import { integrity } from "../src/server/modules/operations/integrity";
 let store: TestStore, cookie: string;
@@ -634,4 +634,51 @@ it("expirations by the scheduler are not attributed to the online customer", asy
     branch_id: "principal",
     action: "pending-expired",
   });
+});
+
+it("consolidated low stock can be attributed to a location", async () => {
+  await newBranch();
+  await product("BAJO", 0);
+  const low = (await ok("/admin/reports?consolidated=1")).low;
+
+  expect(new Set(low.map((x: any) => x.branch_id).filter(Boolean)).size).toBe(
+    2,
+  );
+});
+
+it("low stock list identifies an available next page for 101 products", async () => {
+  const payload = {
+    rows: Array.from({ length: 101 }, (_, i) => ({
+      name: "Modelo " + i,
+      sku: "BAJO-" + i,
+      attributes: "Única",
+      price: 50,
+      cost: 30,
+      initial_stock: 0,
+      minimum: 2,
+    })),
+  };
+  await ok("/admin/imports/products/commit", payload);
+  const r = await ok("/admin/reports");
+
+  expect(r.low_count).toBe(101);
+  expect(r.low_cursor).toBeTruthy();
+  const more = await ok(
+    "/admin/reports?cursor=" + encodeURIComponent(r.low_cursor),
+  );
+  expect(more.low).toHaveLength(1);
+  expect(more.low[0]).toMatchObject({ suggested: 3, transit: 0, ordered: 0 });
+});
+
+it("a payment date index survives the mixed payment migration", async () => {
+  const indexes = await rows(store.env.DB, "PRAGMA index_list(payments)");
+  const plan = await rows(
+    store.env.DB,
+    "EXPLAIN QUERY PLAN SELECT method,SUM(amount) FROM branch_payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method",
+    "2026-01-01",
+    "2026-01-02",
+  );
+
+  expect(plan.length).toBeGreaterThan(0);
+  expect(indexes.map((i) => i.name)).toContain("payments_date");
 });

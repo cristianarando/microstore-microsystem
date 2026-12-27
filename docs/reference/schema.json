@@ -47,6 +47,10 @@
     {
       "file": "drizzle/0011_audit_branch.sql",
       "sha256": "9121dc98991e637441c560be41e7c502cfad9a4f599209c9da900653e12623e3"
+    },
+    {
+      "file": "drizzle/0012_report_ranges.sql",
+      "sha256": "724b34124db7541a4e1dba8b72827ae835646b7b4bdd8ba8c7ff9d6cf95a798a"
     }
   ],
   "tables": [
@@ -1927,6 +1931,10 @@
           "sql": "CREATE INDEX items_order ON order_items(order_id)"
         },
         {
+          "name": "sales_by_variant",
+          "sql": "CREATE INDEX sales_by_variant ON order_items(variant_id,order_id)"
+        },
+        {
           "name": "sqlite_autoindex_order_items_1",
           "sql": null
         },
@@ -2371,6 +2379,10 @@
           "sql": "CREATE UNIQUE INDEX payment_reference_unique ON payments(method,reference) WHERE reference IS NOT NULL AND reference<>'' AND method<>'CASH'"
         },
         {
+          "name": "payments_date",
+          "sql": "CREATE INDEX payments_date ON payments(confirmed_at)"
+        },
+        {
           "name": "sqlite_autoindex_payments_1",
           "sql": null
         },
@@ -2571,6 +2583,10 @@
         }
       ],
       "indexes": [
+        {
+          "name": "inbound_purchase_lines",
+          "sql": "CREATE INDEX inbound_purchase_lines ON purchase_items(variant_id,purchase_id)"
+        },
         {
           "name": "sqlite_autoindex_purchase_items_1",
           "sql": null
@@ -3891,6 +3907,10 @@
         }
       ],
       "indexes": [
+        {
+          "name": "inbound_transfers",
+          "sql": "CREATE INDEX inbound_transfers ON transfers(destination,variant_id) WHERE received_at IS NULL"
+        },
         {
           "name": "sqlite_autoindex_transfers_1",
           "sql": null

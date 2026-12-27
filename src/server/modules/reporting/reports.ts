@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
+import { activeBranch } from "../../../runtime/branch";
+import { pageRows } from "../../core/pagination";
 import { one, rows } from "../../core/db";
 
 export const reportRoutes = new Hono<AppEnv>();
@@ -22,6 +24,48 @@ reportRoutes.get("/reports", async (c) => {
     ).toISOString();
   if (from >= to)
     throw new Problem(422, "DATE_RANGE", "Revisa el rango de fechas.");
+  const low = await pageRows(
+    c,
+    db,
+    `SELECT i.branch_id||':'||v.id AS id,i.branch_id,b.name AS branch_name,
+    v.id AS variant_id,v.sku,v.attributes,p.name,i.on_hand,i.reserved,(i.on_hand-i.reserved) AS available,v.minimum
+    FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id
+    JOIN branches b ON b.id=i.branch_id
+    WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum
+    ORDER BY available`,
+  );
+  // Only compute outstanding supply for this page, not the entire catalog.
+  const supply = low.length
+    ? await rows(
+        db,
+        `WITH target AS (
+     SELECT json_extract(value,'$.branch_id') AS branch_id,json_extract(value,'$.variant_id') AS variant_id
+     FROM json_each(?)
+   ) SELECT t.*,
+      COALESCE((SELECT SUM(quantity) FROM transfers x WHERE x.destination=t.branch_id AND x.variant_id=t.variant_id AND x.received_at IS NULL),0) AS transit,
+      COALESCE((SELECT SUM(l.quantity-l.received) FROM purchase_items l JOIN purchases p ON p.id=l.purchase_id WHERE p.branch_id=t.branch_id AND l.variant_id=t.variant_id AND p.status IN ('ORDERED','PARTIALLY_RECEIVED')),0) AS ordered,
+      COALESCE((SELECT SUM(l.quantity-l.returned) FROM order_items l JOIN orders o ON o.id=l.order_id WHERE o.branch_id=t.branch_id AND l.variant_id=t.variant_id AND o.status='FULFILLED' AND o.fulfilled_at>=?),0) AS sold_30d
+    FROM target t`,
+        JSON.stringify(
+          low.map(({ branch_id, variant_id }) => ({ branch_id, variant_id })),
+        ),
+        new Date(Date.now() - 30 * 86400000).toISOString(),
+      )
+    : [];
+  const incoming = new Map(
+    supply.map((item) => [item.branch_id + ":" + item.variant_id, item]),
+  );
+  for (const item of low) {
+    const values = incoming.get(item.id)!;
+    Object.assign(item, values, {
+      suggested: Math.max(
+        0,
+        item.minimum + 1 - item.available - values.transit - values.ordered,
+      ),
+    });
+  }
+  if (c.req.query("view") === "low") return c.json(low);
+  const lowCursor = c.res.headers.get("X-Next-Cursor");
   const totals = await one(
     db,
     `SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS sales, COALESCE(SUM(delivery_fee),0) AS delivery,
@@ -44,7 +88,13 @@ reportRoutes.get("/reports", async (c) => {
   );
   const payments = await rows(
     db,
-    "SELECT method,SUM(amount) AS amount FROM branch_payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method",
+    // Selective date ranges benefit from the date index. The existing order
+    // scope performs better for broad reports on the file-backed fixture.
+    Date.parse(to) - Date.parse(from) > 31 * 86400000
+      ? "SELECT method,SUM(amount) AS amount FROM branch_payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method"
+      : activeBranch() === "*"
+        ? "SELECT method,SUM(amount) AS amount FROM payments WHERE confirmed_at>=? AND confirmed_at<? GROUP BY method"
+        : "SELECT p.method,SUM(p.amount) AS amount FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.confirmed_at>=? AND p.confirmed_at<? AND o.branch_id=active_branch() GROUP BY p.method",
     from,
     to,
   );
@@ -63,10 +113,6 @@ reportRoutes.get("/reports", async (c) => {
   const pending = await one(
     db,
     "SELECT COUNT(*) AS count FROM branch_orders WHERE status='PENDING_CONFIRMATION'",
-  );
-  const low = await rows(
-    db,
-    "SELECT v.sku,p.name,i.on_hand,i.reserved,(i.on_hand-i.reserved) AS available,v.minimum FROM branch_inventory i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id WHERE p.archived=0 AND v.active=1 AND i.counted=1 AND i.offered=1 AND i.on_hand-i.reserved<=v.minimum ORDER BY available LIMIT 100",
   );
   const lowCount = await one(
     db,
@@ -96,6 +142,7 @@ reportRoutes.get("/reports", async (c) => {
     pending: pending!.count,
     low,
     low_count: lowCount!.count,
+    low_cursor: lowCursor,
     trend,
     top,
   });

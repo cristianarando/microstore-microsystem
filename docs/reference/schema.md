@@ -16,6 +16,7 @@ Generated automatically from all checked-in SQL migrations using a fresh in-memo
 - [drizzle/0009_branches.sql](../../drizzle/0009_branches.sql)
 - [drizzle/0010_register_and_inventory.sql](../../drizzle/0010_register_and_inventory.sql)
 - [drizzle/0011_audit_branch.sql](../../drizzle/0011_audit_branch.sql)
+- [drizzle/0012_report_ranges.sql](../../drizzle/0012_report_ranges.sql)
 
 ## account_security
 
@@ -642,6 +643,7 @@ CREATE TABLE order_items (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES
 Indexes:
 
 - `items_order`: `CREATE INDEX items_order ON order_items(order_id)`
+- `sales_by_variant`: `CREATE INDEX sales_by_variant ON order_items(variant_id,order_id)`
 - `sqlite_autoindex_order_items_1` (SQLite constraint index)
 - `sqlite_autoindex_order_items_2` (SQLite constraint index)
 
@@ -756,6 +758,7 @@ CREATE TABLE "payments" (
 Indexes:
 
 - `payment_reference_unique`: `CREATE UNIQUE INDEX payment_reference_unique ON payments(method,reference) WHERE reference IS NOT NULL AND reference<>'' AND method<>'CASH'`
+- `payments_date`: `CREATE INDEX payments_date ON payments(confirmed_at)`
 - `sqlite_autoindex_payments_1` (SQLite constraint index)
 - `sqlite_autoindex_payments_2` (SQLite constraint index)
 
@@ -818,6 +821,7 @@ CREATE TABLE purchase_items (id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFE
 
 Indexes:
 
+- `inbound_purchase_lines`: `CREATE INDEX inbound_purchase_lines ON purchase_items(variant_id,purchase_id)`
 - `sqlite_autoindex_purchase_items_1` (SQLite constraint index)
 
 ## purchase_receipts
@@ -1240,6 +1244,7 @@ CREATE TABLE transfers (
 
 Indexes:
 
+- `inbound_transfers`: `CREATE INDEX inbound_transfers ON transfers(destination,variant_id) WHERE received_at IS NULL`
 - `sqlite_autoindex_transfers_1` (SQLite constraint index)
 
 ## users

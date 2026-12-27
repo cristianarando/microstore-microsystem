@@ -86,7 +86,7 @@ Registered concrete handlers: 135.
 | POST | `/api/v1/admin/purchases` | [purchases.ts:184](../../src/server/modules/inventory/purchases.ts#L184) |
 | POST | `/api/v1/admin/purchases/:id/cancel-remainder` | [purchases.ts:350](../../src/server/modules/inventory/purchases.ts#L350) |
 | POST | `/api/v1/admin/purchases/:id/receive` | [purchases.ts:269](../../src/server/modules/inventory/purchases.ts#L269) |
-| GET | `/api/v1/admin/reports` | [reports.ts:8](../../src/server/modules/reporting/reports.ts#L8) |
+| GET | `/api/v1/admin/reports` | [reports.ts:10](../../src/server/modules/reporting/reports.ts#L10) |
 | POST | `/api/v1/admin/returns/:id/refund` | [refunds.ts:19](../../src/server/modules/orders/refunds.ts#L19) |
 | GET | `/api/v1/admin/stock-counts` | [counts.ts:19](../../src/server/modules/inventory/counts.ts#L19) |
 | POST | `/api/v1/admin/stock-counts` | [counts.ts:29](../../src/server/modules/inventory/counts.ts#L29) |

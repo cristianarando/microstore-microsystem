@@ -471,7 +471,7 @@
     "method": "GET",
     "path": "/api/v1/admin/reports",
     "source": "src/server/modules/reporting/reports.ts",
-    "line": 8
+    "line": 10
   },
   {
     "method": "POST",

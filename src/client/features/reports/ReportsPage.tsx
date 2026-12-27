@@ -9,12 +9,13 @@ import {
 } from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { labels, money, today } from "../../core/format";
-import { useData } from "../../core/hooks";
+import { useData, usePagedData } from "../../core/hooks";
 import {
   DataTable,
   Empty,
   ErrorBox,
   Loading,
+  LoadMore,
   PageHeading,
   Panel,
   Stat,
@@ -52,6 +53,24 @@ export function ReportsPage() {
     revision,
   );
 
+  const shortage = usePagedData<{
+    id: string;
+    sku: string;
+    name: string;
+    attributes: string;
+    branch_name: string;
+    available: number;
+    minimum: number;
+    sold_30d: number;
+    transit: number;
+    ordered: number;
+    suggested: number;
+  }>(
+    r?.low_cursor
+      ? "/admin/reports?view=low" + (all ? "&consolidated=1" : "")
+      : null,
+    revision,
+  );
   return (
     <>
       <PageHeading
@@ -215,13 +234,23 @@ export function ReportsPage() {
               </Panel>
               <Panel
                 title="Stock bajo"
-                description="Disponibilidad actual, independiente del período"
+                description={`${r.low_count} alertas actuales. Sugerencia para superar el mínimo tras descontar las entradas previstas.`}
               >
-                <DataTable headers={["Producto", "Disponible", "Mínimo"]}>
-                  {r.low.map((p: any) => (
-                    <tr key={p.sku}>
-                      <td>
-                        <strong>{p.name}</strong>
+                <ErrorBox message={shortage.error} />
+                <DataTable
+                  mobileCards
+                  headers={["Producto", "Disponible", "Mínimo", "Reponer"]}
+                >
+                  {(shortage.data ?? r.low).map((p: any) => (
+                    <tr key={p.id}>
+                      <td data-label="Producto">
+                        <strong>
+                          {p.name} · {p.branch_name}
+                        </strong>
+                        <small>30 días · {p.sold_30d} vendidas</small>
+                        <small>
+                          En tránsito {p.transit} · En compra {p.ordered}
+                        </small>
                         <small>
                           {p.sku}
                           {p.attributes && p.attributes !== "Única"
@@ -229,11 +258,19 @@ export function ReportsPage() {
                             : ""}
                         </small>
                       </td>
-                      <td className="low">{p.available}</td>
-                      <td>{p.minimum}</td>
+                      <td data-label="Disponible" className="low">
+                        {p.available}
+                      </td>
+                      <td data-label="Mínimo">{p.minimum}</td>
+                      <td data-label="Reponer">{p.suggested}</td>
                     </tr>
                   ))}
                 </DataTable>
+                <LoadMore
+                  hasMore={shortage.hasMore}
+                  loading={shortage.loadingMore}
+                  onLoadMore={shortage.loadMore}
+                />
               </Panel>
             </div>
             <p className="info-note">
