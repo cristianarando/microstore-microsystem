@@ -115,7 +115,7 @@ cashSessionRoutes.post("/cash/sessions/:id/close", async (c) => {
   authorize(user, "sales");
   const body = z
       .object({
-        counted: cents,
+        counted: z.number().int().nonnegative(),
         reason: z.string().trim().max(500).default(""),
         expected_balance: z.number().int().optional(),
       })

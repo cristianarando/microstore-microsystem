@@ -1,3 +1,4 @@
+import { receiveStock } from "../inventory/valuation";
 import { partialRefund } from "../../../shared/returns";
 import { cartLines, orderCode } from "./pricing";
 import { Hono } from "hono";
@@ -90,18 +91,7 @@ returnRoutes.post("/admin/orders/:id/returns", async (c) => {
   ];
   if (body.restock && item.counted && item.counting_now)
     statements.push(
-      sql(
-        db,
-        "UPDATE inventory SET avg_cost=CASE WHEN on_hand=0 THEN ? WHEN avg_cost IS NULL OR ? IS NULL THEN NULL ELSE CAST(((on_hand*avg_cost+?*?)*2+on_hand+?)/(2*(on_hand+?)) AS INTEGER) END,on_hand=on_hand+? WHERE variant_id=? AND branch_id=active_branch()",
-        item.unit_cost,
-        item.unit_cost,
-        body.quantity,
-        item.unit_cost,
-        body.quantity,
-        body.quantity,
-        body.quantity,
-        item.variant_id,
-      ),
+      ...receiveStock(db, item.variant_id, body.quantity, item.unit_cost),
       movement(
         db,
         item.variant_id,

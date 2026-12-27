@@ -1,3 +1,4 @@
+import { receiveStock } from "./valuation";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, id, Problem, type AppEnv } from "../../core/contracts";
@@ -103,18 +104,7 @@ transferRoutes.post("/transfers/:id/receive", async (c) => {
           "EXISTS(SELECT 1 FROM transfers WHERE id=? AND destination=active_branch() AND received_at IS NULL)",
           record,
         ),
-        sql(
-          db,
-          "UPDATE inventory SET avg_cost=CASE WHEN on_hand=0 THEN ? WHEN avg_cost IS NULL OR ? IS NULL THEN NULL ELSE (on_hand*avg_cost+?*?+(on_hand+?)/2)/(on_hand+?) END,on_hand=on_hand+? WHERE branch_id=active_branch() AND variant_id=?",
-          t.unit_cost,
-          t.unit_cost,
-          t.quantity,
-          t.unit_cost,
-          t.quantity,
-          t.quantity,
-          t.quantity,
-          t.variant_id,
-        ),
+        ...receiveStock(db, t.variant_id, t.quantity, t.unit_cost),
         movement(
           db,
           t.variant_id,

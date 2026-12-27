@@ -311,7 +311,7 @@ export async function finishRestore(c: Context<AppEnv>) {
     ]);
   }
   const check = await integrity(c.env.DB);
-  if (!check.ok)
+  if (!check.recoverable)
     throw new Problem(
       409,
       "RESTORE_INTEGRITY",

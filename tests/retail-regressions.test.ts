@@ -1,0 +1,235 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { testStore, type TestStore } from "./helpers/store";
+import { one, sql } from "../src/server/core/db";
+import { mapCsv, openCsv } from "../src/client/features/catalog/catalog-csv";
+import { integrity } from "../src/server/modules/operations/integrity";
+let store: TestStore, cookie: string;
+const origin = "http://localhost";
+const password = "Test-cashier-password-2026";
+type Options = {
+  branch?: string;
+  cookie?: string;
+  key?: string;
+  method?: string;
+};
+async function request(path: string, body?: unknown, o: Options = {}) {
+  const response = await store.fetch(
+    new Request(origin + "/api/v1" + path, {
+      method: o.method ?? (body === undefined ? "GET" : "POST"),
+      headers: {
+        Origin: origin,
+        Cookie: o.cookie ?? cookie,
+        "Content-Type": "application/json",
+        "Idempotency-Key": o.key ?? crypto.randomUUID(),
+        ...(o.branch ? { "X-Branch-Id": o.branch } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+  );
+  const data = response.headers.get("Content-Type")?.includes("text/csv")
+    ? await response.text()
+    : await response.json();
+  return { response, data };
+}
+async function ok(path: string, body?: unknown, o?: Options) {
+  const { response, data } = await request(path, body, o);
+  expect(response.ok, JSON.stringify(data)).toBe(true);
+  return data;
+}
+async function login(email: string) {
+  const { response } = await request("/auth/login", { email, password });
+  expect(response.status).toBe(200);
+  return response.headers.get("set-cookie")!.split(";")[0];
+}
+const contact = {
+  address: "Calle 10",
+  whatsapp: "59171234567",
+  hours: "9 a 18",
+  active: true,
+  pickup_enabled: true,
+  delivery_enabled: true,
+};
+beforeEach(async () => {
+  cookie = "";
+  store = await testStore({
+    SETUP_TOKEN: "installation-token",
+    AUTH_SECRET: "isolated-auth-secret-".repeat(3),
+    TRACKING_SECRET: "isolated-tracking-".repeat(3),
+  });
+  await ok("/auth/setup", {
+    name: "Propietario",
+    store_name: "Prueba",
+    email: "owner@example.org",
+    password,
+    token: "installation-token",
+  });
+  cookie = await login("owner@example.org");
+  await ok(
+    "/admin/branches/principal",
+    { name: "Centro", ...contact },
+    { method: "PATCH" },
+  );
+});
+afterEach(async () => {
+  await store.close();
+});
+async function product(
+  sku: string,
+  stock: number,
+  price = 2500,
+  branch = "principal",
+) {
+  const { id } = await ok(
+    "/admin/products",
+    {
+      name: sku,
+      category_id: null,
+      published: true,
+      variants: [{ sku, price, minimum: 0, cost: 1000, initial_stock: stock }],
+    },
+    { branch },
+  );
+  const variant = await one(
+    store.env.DB,
+    "SELECT id FROM variants WHERE product_id=?",
+    id,
+  );
+  return { id, variant_id: variant!.id, expected_price: price, quantity: 1 };
+}
+const pickup = (items: any[], branch_id?: string) => ({
+  items,
+  branch_id,
+  customer: { name: "Ana", phone: "71234568" },
+  delivery_type: "PICKUP",
+});
+const open = (o?: Options) =>
+  ok("/admin/cash/sessions", { register_name: "Caja 1", opening: 10000 }, o);
+const sale = (items: any[], extra = {}) => ({
+  items,
+  method: "CASH",
+  received: 100000,
+  discount: 0,
+  ...extra,
+});
+
+const newBranch = async () =>
+  (await ok("/admin/branches", { ...contact, name: "Sur" })).id;
+async function sendUnits(
+  variant_id: string,
+  destination: string,
+  quantity = 1,
+) {
+  const { id } = await ok("/admin/transfers", {
+    variant_id,
+    destination,
+    quantity,
+  });
+  await ok("/admin/transfers/" + id + "/receive", {}, { branch: destination });
+}
+
+it("consecutive transfers at identical cost keep whole cents", async () => {
+  const branch = await newBranch(),
+    v = await product("COSTO", 8);
+  await sendUnits(v.variant_id, branch, 2);
+  await sendUnits(v.variant_id, branch, 2);
+  const db = store.env.DB;
+  const inventory = await one(
+    db,
+    "SELECT avg_cost,typeof(avg_cost) AS storage,on_hand FROM inventory WHERE branch_id=?",
+    branch,
+  );
+  await open({ branch });
+  const receipt = await ok("/pos/checkout", sale([v]), { branch });
+  const line = await one(
+    db,
+    "SELECT unit_cost FROM order_items WHERE order_id=?",
+    receipt.id,
+  );
+  const report = await ok("/admin/reports", undefined, { branch });
+  const exported = mapCsv(
+    openCsv(
+      await ok("/admin/exports/products?format=csv", undefined, { branch }),
+    ),
+    "create",
+  );
+  const check = await integrity(db);
+
+  expect(check.ok).toBe(true);
+  expect(exported.errors).toEqual([]);
+  expect(inventory!.storage).toBe("integer");
+  expect([inventory!.avg_cost, line!.unit_cost, report.cogs]).toEqual([
+    1000, 1000, 1000,
+  ]);
+});
+
+it("a drawer can close exactly at its accepted balance", async () => {
+  const { id } = await ok("/admin/cash/sessions", {
+    opening: 60000000,
+    register_name: "Arqueo",
+  });
+  await ok("/admin/cash/movements", {
+    amount: 50000000,
+    reason: "Depósito",
+    session_id: id,
+  });
+  const { current } = await ok("/admin/cash/current");
+  const close = await request("/admin/cash/sessions/" + id + "/close", {
+    counted: current.current_expected,
+  });
+
+  expect(current.current_expected).toBe(110000000);
+  expect(close.response.ok).toBe(true);
+});
+
+it("reconciliation of a test dataset flags a closed drawer missing its count", async () => {
+  const { id } = await open();
+  // Simulate an incomplete legacy record on the disposable fixture only.
+  await sql(
+    store.env.DB,
+    "UPDATE cash_sessions SET closed_at=?,expected=opening,counted=NULL,difference=NULL WHERE id=?",
+    new Date().toISOString(),
+    id,
+  ).run();
+  const check = await integrity(store.env.DB);
+
+  expect(check.cash_errors).toBe(1);
+});
+
+it("an item can be sold in exactly one of two concurrent checkouts for the last unit", async () => {
+  const v = await product("ULTIMO", 1);
+  await open();
+  const replies = await Promise.all([
+    request("/pos/checkout", sale([v])),
+    request("/pos/checkout", sale([v])),
+  ]);
+  const check = await integrity(store.env.DB);
+  const codes = replies.map((r) => r.response.status).sort();
+  const count = (await one(store.env.DB, "SELECT count(*) AS n FROM orders"))!
+    .n;
+
+  expect(codes).toEqual([201, 409]);
+  expect(count).toBe(1);
+  expect(check.ok).toBe(true);
+});
+
+it("equal-cost transfers keep valuation unchanged over 20 receipts", async () => {
+  const branch = await newBranch(),
+    v = await product("SERIE", 25);
+  for (let n = 0; n < 20; n++) await sendUnits(v.variant_id, branch, 1);
+  const result = await one(
+    store.env.DB,
+    "SELECT on_hand,avg_cost,avg_cost*on_hand AS valuation FROM inventory WHERE branch_id=?",
+    branch,
+  );
+
+  expect(result!.valuation).toBe(20000);
+});
+it("reports legacy fractional costs without losing the ability to preserve the evidence", async () => {
+  await product("OLD", 4);
+  await sql(store.env.DB, "UPDATE inventory SET avg_cost=1000.5").run();
+  expect(await integrity(store.env.DB)).toMatchObject({
+    ok: false,
+    recoverable: true,
+    cost_errors: 1,
+  });
+});

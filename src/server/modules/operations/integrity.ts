@@ -42,8 +42,16 @@ export const backupTables = [
   "exchanges",
 ] as const;
 
-export type BackupFile = { key: string; backup_key: string; checksum: string; size: number };
-export type TablePart = BackupFile & { table: typeof backupTables[number]; count: number };
+export type BackupFile = {
+  key: string;
+  backup_key: string;
+  checksum: string;
+  size: number;
+};
+export type TablePart = BackupFile & {
+  table: (typeof backupTables)[number];
+  count: number;
+};
 export type Snapshot = {
   version: string;
   schema: Record<string, string[]>;
@@ -59,8 +67,12 @@ export function backupFiles(snapshot: Snapshot): BackupFile[] {
 }
 
 export function snapshotRows(snapshot: Snapshot) {
-  return backupTables.reduce((sum, table) => sum + (snapshot.tables[table]?.length ?? 0), 0)
-    + (snapshot.parts ?? []).reduce((sum, part) => sum + part.count, 0);
+  return (
+    backupTables.reduce(
+      (sum, table) => sum + (snapshot.tables[table]?.length ?? 0),
+      0,
+    ) + (snapshot.parts ?? []).reduce((sum, part) => sum + part.count, 0)
+  );
 }
 
 export const digest = async (buffer: ArrayBuffer) =>
@@ -99,16 +111,33 @@ export async function integrity(db: QueryDatabase) {
     ),
     cash = await rows(
       db,
-      "SELECT id FROM cash_sessions s WHERE closed_at IS NOT NULL AND (expected<>opening+COALESCE((SELECT SUM(amount) FROM cash_movements m WHERE m.session_id=s.id),0) OR difference<>counted-expected)",
+      "SELECT id FROM cash_sessions s WHERE closed_at IS NOT NULL AND (typeof(expected)<>'integer' OR typeof(counted)<>'integer' OR typeof(difference)<>'integer' OR expected<>opening+COALESCE((SELECT SUM(amount) FROM cash_movements m WHERE m.session_id=s.id),0) OR difference<>counted-expected)",
     ),
     sqlite = await rows(db, "PRAGMA quick_check");
+  // Historic fractional costs need accounting review. Preserve the ability to
+  // back up and restore the original evidence independently of valuation.
+  const hasTransfers =
+    branched && (await rows(db, "PRAGMA table_info(transfers)")).length > 0;
+  const costs = await rows(
+    db,
+    `SELECT 'inventory' AS source,COUNT(*) AS count FROM inventory
+      WHERE avg_cost IS NOT NULL AND typeof(avg_cost)<>'integer'
+    UNION ALL SELECT 'sales',COUNT(*) FROM order_items
+      WHERE unit_cost IS NOT NULL AND typeof(unit_cost)<>'integer'
+    ${hasTransfers ? "UNION ALL SELECT 'transfers',COUNT(*) FROM transfers WHERE unit_cost IS NOT NULL AND typeof(unit_cost)<>'integer'" : ""}`,
+  );
+  const costErrors = costs.reduce((sum, row) => sum + row.count, 0);
+  const recoverable =
+    !fk.length &&
+    !physical.length &&
+    !reservations.length &&
+    !cash.length &&
+    sqlite.every((r) => Object.values(r)[0] === "ok");
   return {
-    ok:
-      !fk.length &&
-      !physical.length &&
-      !reservations.length &&
-      !cash.length &&
-      sqlite.every((r) => Object.values(r)[0] === "ok"),
+    ok: recoverable && costErrors === 0,
+    recoverable,
+    cost_errors: costErrors,
+    costs: Object.fromEntries(costs.map((row) => [row.source, row.count])),
     foreign_key_errors: fk.length,
     physical_errors: physical.length,
     reservation_errors: reservations.length,

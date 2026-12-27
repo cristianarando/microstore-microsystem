@@ -85,7 +85,7 @@ export async function pruneBackups(env: Bindings, keep = 14) {
 
 async function collectSnapshot(env: Bindings, runId: string, createdKeys: Set<string>) {
   return env.DB.withReadSnapshot(async (db) => {
-    if (!(await integrity(db)).ok)
+    if (!(await integrity(db)).recoverable)
       throw new Problem(409, "BACKUP_INTEGRITY", "Revisa la conciliación antes de crear otro respaldo.");
 
     const parts: TablePart[] = [];

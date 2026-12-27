@@ -1,3 +1,4 @@
+import { receiveStock } from "./valuation";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, cents, Problem, text, type AppEnv } from "../../core/contracts";
@@ -312,17 +313,7 @@ purchaseRoutes.post("/purchases/:id/receive", async (c) => {
       user.id,
       now(),
     ),
-    sql(
-      db,
-      "UPDATE inventory SET avg_cost=CASE WHEN on_hand=0 THEN ? WHEN avg_cost IS NULL THEN NULL ELSE CAST(((on_hand*avg_cost+?*?)*2+on_hand+?)/(2*(on_hand+?)) AS INTEGER) END,on_hand=on_hand+? WHERE variant_id=? AND branch_id=active_branch()",
-      body.cost,
-      body.quantity,
-      body.cost,
-      body.quantity,
-      body.quantity,
-      body.quantity,
-      item.variant_id,
-    ),
+    ...receiveStock(db, item.variant_id, body.quantity, body.cost),
     movement(
       db,
       item.variant_id,

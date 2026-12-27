@@ -81,6 +81,13 @@ export function BackupsPage() {
             físico: {integrity.physical_errors} · Reservas:{" "}
             {integrity.reservation_errors} · Caja: {integrity.cash_errors}
           </p>
+          {integrity.cost_errors > 0 && (
+            <p role="alert">
+              Revisa costos fraccionarios en inventario ({integrity.costs.inventory}),
+              ventas ({integrity.costs.sales}) y traslados ({integrity.costs.transfers}).
+              Conserva el respaldo antes de conciliar los importes.
+            </p>
+          )}
         </div>
       )}
       <section className="panel">
