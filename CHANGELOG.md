@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Keep weighted inventory costs in integer cents and let the owner review historic fractions through permanent ledger entries. Detect incomplete drawer closings.
+- Separate exchange credit and cash refunds, enforce quoted branches and validate product, tender and deadline conditions at confirmation.
+- Expose branch closure blockers, prioritize pending counts and transfers, and add an audited cancellation for held tickets.
+- Search paged register, product and inventory lists on the server. Offer branch-level replenishment suggestions, shift reconciliation and verifiable financial statements.
+- Preview large catalog files in complete product groups. Preserve SKUs between the Spanish template and inventory export.
+- Add a read-only register status lookup, shared-device controls and configurable public tracking expiry.
+- Protect daily recovery points, retry external copies, flag overdue backups and retain branch and source context in the audit log.
+- Update Hono and Vitest. See the [API and migration notes](docs/06-retail-api.md) and [operator checklist](docs/guides/maintenance-and-recovery.md).
+
 ## 1.1.0 — Configurable branch operations
 
 - Ship English installation, onboarding, user and recovery manuals in the runtime ZIP and [repository guide index](docs/guides/README.md).

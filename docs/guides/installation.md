@@ -49,3 +49,7 @@ pnpm release:package
 The output is `outputs/microstore-self-hosted.zip`. Install it using the steps above. To run directly from a compiled checkout, `pnpm setup:env`, `pnpm db:migrate` and `pnpm start` invoke the corresponding setup, migration and server commands. For staff practice, use a separate installation with its own configuration and data.
 
 Once the installation survives a restart, give the owner the sign-in address and complete [New business implementation](new-business.md).
+
+## Choose the public tracking period
+
+New environment files generated with `setup:env` include `TRACKING_RETENTION_DAYS=90`. A value from 1 to 3650 limits tracking after delivery or cancellation. The deadline leaves active orders and accounting records intact. Existing installations without the variable keep their previous link lifetime. Before enabling or changing it, review the effect on old links, set the value in the private environment file, restart the service and verify a test order. Never send actual tracking links to support logs.

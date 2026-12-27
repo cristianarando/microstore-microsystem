@@ -44,11 +44,31 @@ An owner or administrator opens the original fulfilled sale in its original bran
 
 **A product sold without counting.** As the owner, open its product settings and choose “Vender sin conteo”. Resolve the listed orders, reservations, transfers, physical counts or purchases at each affected branch first. If Centro has eight units, switching mode retains eight as the last known balance and records who changed the mode and when. Staff control availability manually and subsequent sales do not deduct units. An item marked sold out stays that way until staff enable it again. To enable counting again, choose “Activar conteo” and enter the current physical quantity for every listed branch and variant. If Centro now has five, the new operating balance is five and the ledger records a reactivation adjustment of −3. Earlier movements remain in its history.
 
+## Review stock and costs
+
+Search “Inventario” by SKU or barcode. Use the next page to see more matches. Unfinished transfers and counts appear first. To retire a branch, clear its open orders, drawers, counts, pending purchases, transfers and held tickets. A cashier can cancel their own held ticket. The owner or an administrator can cancel others in the same branch. Confirm the ticket before removing it.
+
+For a replenishment review, open “Reportes” and check the branch, free units, minimum, last 30 days of net units sold, incoming transfers and outstanding purchase quantities. A suggested quantity brings projected availability to one unit above the minimum. The owner can review another branch with a surplus in the consolidated view. Selecting a branch changes the active location in that tab. Verify the source, destination and quantity before dispatch.
+
+Only the owner can confirm a fractional cost in “Conciliar costos históricos de esta sucursal”. Keep a backup and use a supplier invoice or the original movement history. Enter the verified price per unit in Bs and document the evidence. Review incoming transfers at the destination. A correction records a permanent movement of zero units. Stock reviews change the current average. Sales reviews supply the cost for margin and subsequent restocking. A transfer review supplies the cost for receipt. A review never changes the price paid or the original sale or transfer. Review the current average separately for transfers already received. A missing cost remains unknown until supported by evidence.
+
 ## Close the shift
 
 In “Caja”, review the register, cashier, opening float, cash sales, refunds and any manual movements. Enter a reason for cash added or removed. Compare QR and transfer totals with bank confirmations. Count physical cash and enter it under “Arqueo y cierre de caja”. Record the reason for any difference and choose “Confirmar cierre”. Check expected, counted and difference in the session history.
 
 Owners and administrators can review reports for an accessible branch. The owner can also view consolidated figures for the same dates. Include branch and date range when sharing a report. A QR payment contributes to sales and bank tender totals. Only its cash counterpart, if any, belongs in the physical drawer.
+
+### Review discrepancies and exports
+
+Open “Conciliación de la sucursal” in “Reportes” to see orders **created** in the selected dates and their settlement through today. Select a shift to restrict the list to sales originating in that POS drawer. Open the order code to check a discrepancy. Compare physical cash with the drawer ledger. A credit toward a replacement settles part of the original return. Only the amount actually handed back counts as a money refund. An exchange of Bs 25 for Bs 16 gives Bs 16 of credit and Bs 9 of money back.
+
+For the selected dates, the owner can download “Resumen y detalle del período” for delivered sales, payments, returns, refunds or expenses. Check the time field, rows and per-branch totals. The ordinary JSON and CSV links export the full history for the selected scope. Audit history covers the installation. Keep exports private.
+
+### Shared devices and uncertain sales
+
+Enable “Dispositivo compartido” before handing a terminal to another user. This clears saved confirmations and shows a new confirmation only in memory for up to five minutes. Close the confirmation before handoff. In normal mode the browser expires the web confirmation after 24 hours and cashier receipts after eight hours. Signing out clears the register receipts. Use distinct browser profiles for shared equipment and close private tracking tabs.
+
+Keep unresolved checkouts in the same browser until verified. An automatic POS status lookup cannot create a sale. “Verificar cobro” uses the original request to recover its receipt or complete a missing sale. Avoid clearing site data or asking for payment again. Check the order and cash movement before starting a new sale after a network interruption.
 
 ## Common questions on shift
 

@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   Req["Incoming HTTP Request"] --> Origin{"Valid Origin / Host (PUBLIC_ORIGIN)?"}
-  Origin -->|"Invalid on mutation"| Block1["403 ORIGIN_MISMATCH"]
+  Origin -->|"Invalid on mutation"| Block1["403 CSRF_REJECTED"]
   Origin -->|"Allowed"| RL{"Within rate_limits?"}
   RL -->|"Exceeded"| Block2["429 RATE_LIMITED"]
   RL -->|"Allowed"| Auth["Cookie Session Auth -> Validates sessions + users.active + auth_version"]
@@ -17,7 +17,7 @@ flowchart LR
 ### Implemented security controls
 
 - **Password hashing:** `@noble/hashes` `scrypt` (`passwordHash` + constant-time verification). Accounts enforce a **12-character minimum** password length.
-- **Revocable opaque sessions & credential versioning:** Cookie tokens are stored by SHA-256 hash in `sessions`. Users can revoke all other active sessions from `/admin/cuenta`. Changing a password or toggling account status increments `users.auth_version`, immediately invalidating prior sessions, pending recovery links, and unconfirmed MFA enrollments.
+- **Revocable opaque sessions & credential versioning:** Cookie tokens are stored by SHA-256 hash in `sessions`. Users can revoke all other active sessions from `/admin/cuenta`. Changing a password or toggling account status increments `account_security.password_version`, immediately invalidating prior sessions, pending recovery links, and unconfirmed MFA enrollments.
 - **TOTP MFA & recovery codes:** RFC 6238 authenticator enrollment with single-use backup recovery codes stored solely as cryptographic digests (`recovery_codes`), protected by login and MFA rate limits.
 - **Owner-assisted one-use recovery links:** The `OWNER` can issue single-use reset links from `/admin/equipo` for staff members to reset credentials at `/recuperar`.
 - **Login lockout DoS mitigation:** Rate-limit keys combine IP and identity (`CLIENT_IP`) so repeated failed guesses from one IP do not lock out legitimate staff authenticating from another network.
@@ -25,6 +25,8 @@ flowchart LR
 - **Origin & header hardening:** Mutation origin validation against `PUBLIC_ORIGIN`, `SameSite=Lax`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and Content Security Policy (CSP) headers on HTML/SSR responses.
 
 ---
+
+Tracking and recovery responses use `no-store`, `no-referrer` and `X-Robots-Tag: noindex, nofollow`. Treat a tracking link as a bearer credential. Avoid recording link paths, cookies, checkout payloads and reset fragments in proxy logs, metrics or support tickets. The owner should choose a tracking period before enabling it for an existing installation. Changing it also affects older closed orders. Keep a separate accounting retention policy for the underlying records.
 
 ## 2. Encrypted Backups, Integrity Checks & Restore Flow
 
@@ -64,6 +66,7 @@ Generated securely with `pnpm setup:env` ([`scripts/setup-env.mjs`](../scripts/s
 | `TRACKING_SECRET` | Yes | HMAC secret for public order tracking tokens (`/pedido/:token`) |
 | `BACKUP_SECRET` | Yes | Deployment secret for AES-256-GCM backup encryption |
 | `OPERATIONS_SECRET` | Yes | Operational secret guarding isolated database restoration |
+| `TRACKING_RETENTION_DAYS` | Optional | Whole days from 1 to 3650 after fulfillment or cancellation. New setup files specify 90. Existing deployments without this setting retain their original link lifetime. |
 | `EXTERNAL_BACKUP_DIR` | Optional | Absolute existing directory for verified portable backup copies |
 | `TRUST_PROXY_IP` | Optional | Address of the reverse proxy trusted to forward client IP information |
 

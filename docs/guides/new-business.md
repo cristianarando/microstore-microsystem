@@ -16,13 +16,13 @@ The hosting operator completes [Installation](installation.md) first. Work throu
 | “Solo punto de venta” | Staff sell at the register. The public catalog is hidden. |
 | “Tienda y punto de venta” | The storefront accepts requests and staff can sell at the register. |
 
-The owner can change the switches later. Turning off “Catálogo público” displays a warning and pauses new online orders, including submissions from old links and open bags. Existing requests, including those awaiting confirmation, remain available to staff and keep their tracking links. “Punto de venta” has its own switch.
+Keep at least one payment method available for previously accepted orders. Use the channel switches to pause sales. The owner can change the switches later. Turning off “Catálogo público” displays a warning and pauses new online orders, including submissions from old links and open bags. Existing requests, including those awaiting confirmation, remain available to staff and keep their tracking links. “Punto de venta” has its own switch.
 
 ## Load the opening catalog
 
 Select the intended branch in the administration header. Record physical opening quantities by SKU and branch. Agree on prices in Bs and whether average unit cost is known.
 
-1. Open the product import screen and download its CSV template. Save your edited copy as comma-separated UTF-8 with its header row. Keep SKUs as text so spreadsheet software preserves leading zeros. Use up to 500 data rows per import.
+1. Open the product import screen and download its CSV template. Save your edited copy as comma-separated UTF-8 with its header row. Keep SKUs as text so spreadsheet software preserves leading zeros. Use up to 20,000 data rows and a file up to 16 MiB. The wizard checks all batches before the first write. It keeps a product’s variants together and asks you to confirm each batch of up to 500 rows. Closing the wizard preserves committed batches. Check recent imports before resuming with the remaining rows.
 2. For **new** SKUs, use create mode. The row below creates one bottle variant at Bs 25.00, opening cost Bs 10.00, eight units and a minimum of three. A blank cost means unknown. A cost of zero records a known zero cost.
 
    ```csv

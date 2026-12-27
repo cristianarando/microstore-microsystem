@@ -52,7 +52,7 @@ Start with the [field guides](docs/guides/README.md) for installation from the r
 
 - **Single-Process Modular Monolith:** Zero external cache, message broker, or database services required. Backed by Node.js `>= 24.10` (`node:sqlite` in WAL mode + local object storage in `DATA_DIR`) and bundled via Vite + esbuild.
 - **Strict Vertical Slices:**
-  - `src/server/`: Cross-cutting core (`core/`) + **13 vertical domain modules** (`modules/`) exposing **134 concrete HTTP handlers**, mounted centrally in [`src/server/modules/index.ts`](src/server/modules/index.ts).
+  - `src/server/`: Cross-cutting core (`core/`) + **13 vertical domain modules** (`modules/`) exposing **138 concrete HTTP handlers**, mounted centrally in [`src/server/modules/index.ts`](src/server/modules/index.ts).
   - `src/client/`: Shared core (`core/`) + UI primitives (`components/`) + feature slices (`features/`) routed through [`src/client/routes.tsx`](src/client/routes.tsx).
   - `src/shared/`: Pure domain validators shared by browser and server (BOB integer cent calculations, search folding, Bolivian `+591` phone normalization, order state transitions, permissions, and audit labels).
   - `src/runtime/` & `drizzle/`: Local SQLite/object-store adapters, SSE shutdown cleanup, and **checksum-verified SQL migrations** (see the [schema reference](docs/reference/schema.md)).
@@ -66,7 +66,7 @@ Start with the [field guides](docs/guides/README.md) for installation from the r
 | --- | --- | --- | --- |
 | `OWNER` | Propietario | `/admin` | Full workspace, store configuration & media, delivery zones, staff lifecycle/passwords/recovery links, audit log, backups, JSON/CSV exports |
 | `ADMIN` | Administrador | `/admin` | Executive dashboard, orders, POS, discounts, cash sessions, expenses, returns/refunds, customers, products, inventory, reports |
-| `INVENTORY` | Inventario | `/admin/inventario` | Product catalog & variants, stock adjustments, suppliers, purchase orders & receipts, personal security (`Mi cuenta`) |
+| `INVENTORY` | Inventario | `/admin/inventario` | Read-only product list, stock adjustments, suppliers, purchase orders & receipts, personal security (`Mi cuenta`) |
 | `SELLER` | Vendedor / cajero | `/pos` | In-person POS, online order lifecycle transitions, manual payment confirmation, own cash session, customers, personal security (`Mi cuenta`) |
 
 ---
@@ -122,6 +122,8 @@ Each independent business uses its own configuration, data directory, origin, po
 | `pnpm test` | Run the Vitest unit and integration suites |
 | `pnpm build` | Build React client bundle, service worker cache manifest, and Node server (`dist/`) |
 | `pnpm verify:artifact` | Smoke-test compiled server, SQLite migrations, assets, and offline shell over HTTP |
+| `python3 -m unittest discover -s tests -p 'test*.py'` | Verify the hosted transport safeguards |
+| `pnpm audit` | Check runtime and development dependencies against the current advisory database |
 | `pnpm test:e2e` | Build and run the Playwright browser journeys and `@axe-core/playwright` accessibility checks |
 | `pnpm db:migrate` | Apply pending SQL migrations via compiled `dist/server/index.js` |
 | `pnpm db:seed` | Populate isolated `./demo-data` sample store |
@@ -140,4 +142,5 @@ Comprehensive architecture handbooks and auto-generated references live under [`
 3. [C4 Architecture & Modular Vertical Slices](docs/03-c4-architecture.md)
 4. [Data Model, ER Diagrams & SQLite Invariants](docs/04-data-model.md)
 5. [Security, Encrypted Backups & Operations](docs/05-security-and-operations.md)
-6. [Generated HTTP Route Inventory (134 Handlers)](docs/reference/routes.md) & [Schema Dictionary (45 Tables, 11 Migrations)](docs/reference/schema.md)
+6. [Retail API contract and upgrade notes](docs/06-retail-api.md)
+7. [Generated HTTP Route Inventory (138 Handlers)](docs/reference/routes.md) & [Schema Dictionary (45 Tables, 13 Migrations)](docs/reference/schema.md)

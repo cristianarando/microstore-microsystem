@@ -4,7 +4,7 @@ Generated automatically by `pnpm docs:reference` from literal route registration
 
 See [the C4 architecture](../03-c4-architecture.md) and [security & operations](../05-security-and-operations.md) for authorization, idempotency, and encryption details.
 
-Registered concrete handlers: 135.
+Registered concrete handlers: 138.
 
 | Method | Path | Handler |
 | --- | --- | --- |
@@ -20,10 +20,10 @@ Registered concrete handlers: 135.
 | GET | `/api/v1/admin/attachments/:id` | [routes.ts:237](../../src/server/modules/media/routes.ts#L237) |
 | GET | `/api/v1/admin/audit` | [audit.ts:22](../../src/server/modules/reporting/audit.ts#L22) |
 | GET | `/api/v1/admin/backups` | [routes.ts:21](../../src/server/modules/operations/routes.ts#L21) |
-| POST | `/api/v1/admin/backups` | [routes.ts:45](../../src/server/modules/operations/routes.ts#L45) |
-| GET | `/api/v1/admin/backups/:id/download` | [routes.ts:52](../../src/server/modules/operations/routes.ts#L52) |
-| GET | `/api/v1/admin/backups/:id/manifest` | [routes.ts:62](../../src/server/modules/operations/routes.ts#L62) |
-| GET | `/api/v1/admin/backups/:id/media` | [routes.ts:57](../../src/server/modules/operations/routes.ts#L57) |
+| POST | `/api/v1/admin/backups` | [routes.ts:53](../../src/server/modules/operations/routes.ts#L53) |
+| GET | `/api/v1/admin/backups/:id/download` | [routes.ts:60](../../src/server/modules/operations/routes.ts#L60) |
+| GET | `/api/v1/admin/backups/:id/manifest` | [routes.ts:70](../../src/server/modules/operations/routes.ts#L70) |
+| GET | `/api/v1/admin/backups/:id/media` | [routes.ts:65](../../src/server/modules/operations/routes.ts#L65) |
 | GET | `/api/v1/admin/branches` | [branches.ts:86](../../src/server/modules/store/branches.ts#L86) |
 | POST | `/api/v1/admin/branches` | [branches.ts:173](../../src/server/modules/store/branches.ts#L173) |
 | PATCH | `/api/v1/admin/branches/:id` | [branches.ts:174](../../src/server/modules/store/branches.ts#L174) |
@@ -55,24 +55,26 @@ Registered concrete handlers: 135.
 | GET | `/api/v1/admin/expenses/:id/attachments` | [routes.ts:224](../../src/server/modules/media/routes.ts#L224) |
 | POST | `/api/v1/admin/expenses/:id/attachments` | [routes.ts:164](../../src/server/modules/media/routes.ts#L164) |
 | POST | `/api/v1/admin/expenses/:id/settle` | [expenses.ts:101](../../src/server/modules/cash/expenses.ts#L101) |
-| GET | `/api/v1/admin/exports/:resource` | [exports.ts:27](../../src/server/modules/reporting/exports.ts#L27) |
+| GET | `/api/v1/admin/exports/:resource` | [exports.ts:31](../../src/server/modules/reporting/exports.ts#L31) |
 | GET | `/api/v1/admin/images/:key` | [routes.ts:259](../../src/server/modules/media/routes.ts#L259) |
 | POST | `/api/v1/admin/imports/products/commit` | [imports.ts:199](../../src/server/modules/catalog/imports.ts#L199) |
 | GET | `/api/v1/admin/imports/products/history` | [imports.ts:253](../../src/server/modules/catalog/imports.ts#L253) |
 | POST | `/api/v1/admin/imports/products/preview` | [imports.ts:189](../../src/server/modules/catalog/imports.ts#L189) |
-| GET | `/api/v1/admin/integrity` | [routes.ts:67](../../src/server/modules/operations/routes.ts#L67) |
+| GET | `/api/v1/admin/integrity` | [routes.ts:75](../../src/server/modules/operations/routes.ts#L75) |
 | PATCH | `/api/v1/admin/inventory/:variant/availability` | [product-counting.ts:10](../../src/server/modules/inventory/product-counting.ts#L10) |
-| POST | `/api/v1/admin/inventory/adjustments` | [stock.ts:32](../../src/server/modules/inventory/stock.ts#L32) |
-| GET | `/api/v1/admin/inventory/movements` | [stock.ts:10](../../src/server/modules/inventory/stock.ts#L10) |
-| GET | `/api/v1/admin/orders` | [admin-routes.ts:19](../../src/server/modules/orders/admin-routes.ts#L19) |
-| GET | `/api/v1/admin/orders/:id` | [admin-routes.ts:77](../../src/server/modules/orders/admin-routes.ts#L77) |
+| POST | `/api/v1/admin/inventory/adjustments` | [stock.ts:39](../../src/server/modules/inventory/stock.ts#L39) |
+| GET | `/api/v1/admin/inventory/cost-reviews` | [stock.ts:102](../../src/server/modules/inventory/stock.ts#L102) |
+| POST | `/api/v1/admin/inventory/cost-reviews` | [stock.ts:113](../../src/server/modules/inventory/stock.ts#L113) |
+| GET | `/api/v1/admin/inventory/movements` | [stock.ts:17](../../src/server/modules/inventory/stock.ts#L17) |
+| GET | `/api/v1/admin/orders` | [admin-routes.ts:20](../../src/server/modules/orders/admin-routes.ts#L20) |
+| GET | `/api/v1/admin/orders/:id` | [admin-routes.ts:78](../../src/server/modules/orders/admin-routes.ts#L78) |
 | POST | `/api/v1/admin/orders/:id/payments` | [payments.ts:20](../../src/server/modules/orders/payments.ts#L20) |
 | POST | `/api/v1/admin/orders/:id/refund` | [refunds.ts:93](../../src/server/modules/orders/refunds.ts#L93) |
-| POST | `/api/v1/admin/orders/:id/returns` | [returns.ts:12](../../src/server/modules/orders/returns.ts#L12) |
+| POST | `/api/v1/admin/orders/:id/returns` | [returns.ts:13](../../src/server/modules/orders/returns.ts#L13) |
 | POST | `/api/v1/admin/orders/:id/transition` | [transitions.ts:26](../../src/server/modules/orders/transitions.ts#L26) |
-| GET | `/api/v1/admin/orders/counts` | [admin-routes.ts:50](../../src/server/modules/orders/admin-routes.ts#L50) |
+| GET | `/api/v1/admin/orders/counts` | [admin-routes.ts:51](../../src/server/modules/orders/admin-routes.ts#L51) |
 | GET | `/api/v1/admin/orders/events` | [events.ts:13](../../src/server/modules/orders/events.ts#L13) |
-| GET | `/api/v1/admin/orders/recent` | [admin-routes.ts:67](../../src/server/modules/orders/admin-routes.ts#L67) |
+| GET | `/api/v1/admin/orders/recent` | [admin-routes.ts:68](../../src/server/modules/orders/admin-routes.ts#L68) |
 | GET | `/api/v1/admin/products` | [product-queries.ts:74](../../src/server/modules/catalog/product-queries.ts#L74) |
 | POST | `/api/v1/admin/products` | [products.ts:12](../../src/server/modules/catalog/products.ts#L12) |
 | PATCH | `/api/v1/admin/products/:id` | [products.ts:32](../../src/server/modules/catalog/products.ts#L32) |
@@ -86,7 +88,7 @@ Registered concrete handlers: 135.
 | POST | `/api/v1/admin/purchases` | [purchases.ts:184](../../src/server/modules/inventory/purchases.ts#L184) |
 | POST | `/api/v1/admin/purchases/:id/cancel-remainder` | [purchases.ts:350](../../src/server/modules/inventory/purchases.ts#L350) |
 | POST | `/api/v1/admin/purchases/:id/receive` | [purchases.ts:269](../../src/server/modules/inventory/purchases.ts#L269) |
-| GET | `/api/v1/admin/reports` | [reports.ts:10](../../src/server/modules/reporting/reports.ts#L10) |
+| GET | `/api/v1/admin/reports` | [reports.ts:12](../../src/server/modules/reporting/reports.ts#L12) |
 | POST | `/api/v1/admin/returns/:id/refund` | [refunds.ts:19](../../src/server/modules/orders/refunds.ts#L19) |
 | GET | `/api/v1/admin/stock-counts` | [counts.ts:19](../../src/server/modules/inventory/counts.ts#L19) |
 | POST | `/api/v1/admin/stock-counts` | [counts.ts:29](../../src/server/modules/inventory/counts.ts#L29) |
@@ -102,9 +104,9 @@ Registered concrete handlers: 135.
 | PATCH | `/api/v1/admin/team/:id` | [routes.ts:119](../../src/server/modules/team/routes.ts#L119) |
 | POST | `/api/v1/admin/team/:id/password` | [routes.ts:275](../../src/server/modules/team/routes.ts#L275) |
 | POST | `/api/v1/admin/team/:id/status` | [routes.ts:236](../../src/server/modules/team/routes.ts#L236) |
-| GET | `/api/v1/admin/transfers` | [transfers.ts:20](../../src/server/modules/inventory/transfers.ts#L20) |
-| POST | `/api/v1/admin/transfers` | [transfers.ts:30](../../src/server/modules/inventory/transfers.ts#L30) |
-| POST | `/api/v1/admin/transfers/:id/receive` | [transfers.ts:78](../../src/server/modules/inventory/transfers.ts#L78) |
+| GET | `/api/v1/admin/transfers` | [transfers.ts:13](../../src/server/modules/inventory/transfers.ts#L13) |
+| POST | `/api/v1/admin/transfers` | [transfers.ts:23](../../src/server/modules/inventory/transfers.ts#L23) |
+| POST | `/api/v1/admin/transfers/:id/receive` | [transfers.ts:71](../../src/server/modules/inventory/transfers.ts#L71) |
 | POST | `/api/v1/admin/variants/:id/status` | [products.ts:304](../../src/server/modules/catalog/products.ts#L304) |
 | POST | `/api/v1/auth/login` | [routes.ts:74](../../src/server/modules/auth/routes.ts#L74) |
 | POST | `/api/v1/auth/logout` | [routes.ts:176](../../src/server/modules/auth/routes.ts#L176) |
@@ -114,16 +116,17 @@ Registered concrete handlers: 135.
 | POST | `/api/v1/auth/setup` | [routes.ts:19](../../src/server/modules/auth/routes.ts#L19) |
 | GET | `/api/v1/auth/status` | [routes.ts:12](../../src/server/modules/auth/routes.ts#L12) |
 | GET | `/api/v1/health` | [index.ts:92](../../src/server/modules/index.ts#L92) |
-| POST | `/api/v1/operations/backup` | [routes.ts:86](../../src/server/modules/operations/routes.ts#L86) |
-| GET | `/api/v1/operations/backups/:id/download` | [routes.ts:105](../../src/server/modules/operations/routes.ts#L105) |
-| GET | `/api/v1/operations/backups/:id/manifest` | [routes.ts:103](../../src/server/modules/operations/routes.ts#L103) |
-| GET | `/api/v1/operations/backups/:id/media` | [routes.ts:109](../../src/server/modules/operations/routes.ts#L109) |
-| POST | `/api/v1/operations/maintenance` | [routes.ts:99](../../src/server/modules/operations/routes.ts#L99) |
-| POST | `/api/v1/operations/restore/:id/finish` | [routes.ts:97](../../src/server/modules/operations/routes.ts#L97) |
-| POST | `/api/v1/operations/restore/:id/media` | [routes.ts:95](../../src/server/modules/operations/routes.ts#L95) |
-| POST | `/api/v1/operations/restore/:id/step` | [routes.ts:93](../../src/server/modules/operations/routes.ts#L93) |
-| POST | `/api/v1/operations/restore/start` | [routes.ts:91](../../src/server/modules/operations/routes.ts#L91) |
-| POST | `/api/v1/pos/checkout` | [routes.ts:44](../../src/server/modules/pos/routes.ts#L44) |
+| POST | `/api/v1/operations/backup` | [routes.ts:94](../../src/server/modules/operations/routes.ts#L94) |
+| GET | `/api/v1/operations/backups/:id/download` | [routes.ts:113](../../src/server/modules/operations/routes.ts#L113) |
+| GET | `/api/v1/operations/backups/:id/manifest` | [routes.ts:111](../../src/server/modules/operations/routes.ts#L111) |
+| GET | `/api/v1/operations/backups/:id/media` | [routes.ts:117](../../src/server/modules/operations/routes.ts#L117) |
+| POST | `/api/v1/operations/maintenance` | [routes.ts:107](../../src/server/modules/operations/routes.ts#L107) |
+| POST | `/api/v1/operations/restore/:id/finish` | [routes.ts:105](../../src/server/modules/operations/routes.ts#L105) |
+| POST | `/api/v1/operations/restore/:id/media` | [routes.ts:103](../../src/server/modules/operations/routes.ts#L103) |
+| POST | `/api/v1/operations/restore/:id/step` | [routes.ts:101](../../src/server/modules/operations/routes.ts#L101) |
+| POST | `/api/v1/operations/restore/start` | [routes.ts:99](../../src/server/modules/operations/routes.ts#L99) |
+| POST | `/api/v1/pos/checkout` | [routes.ts:60](../../src/server/modules/pos/routes.ts#L60) |
+| POST | `/api/v1/pos/checkout/status` | [routes.ts:46](../../src/server/modules/pos/routes.ts#L46) |
 | GET | `/api/v1/pos/held` | [held.ts:15](../../src/server/modules/pos/held.ts#L15) |
 | POST | `/api/v1/pos/held` | [held.ts:23](../../src/server/modules/pos/held.ts#L23) |
 | DELETE | `/api/v1/pos/held/:id` | [held.ts:67](../../src/server/modules/pos/held.ts#L67) |
@@ -132,13 +135,13 @@ Registered concrete handlers: 135.
 | GET | `/api/v1/public/categories` | [categories.ts:10](../../src/server/modules/catalog/categories.ts#L10) |
 | GET | `/api/v1/public/delivery-zones` | [delivery-zones.ts:10](../../src/server/modules/store/delivery-zones.ts#L10) |
 | GET | `/api/v1/public/images/:key` | [routes.ts:141](../../src/server/modules/media/routes.ts#L141) |
-| POST | `/api/v1/public/orders` | [public-requests.ts:65](../../src/server/modules/orders/public-requests.ts#L65) |
+| POST | `/api/v1/public/orders` | [public-requests.ts:66](../../src/server/modules/orders/public-requests.ts#L66) |
 | GET | `/api/v1/public/product/:id` | [routes.ts:149](../../src/server/modules/storefront/routes.ts#L149) |
 | GET | `/api/v1/public/products` | [product-queries.ts:25](../../src/server/modules/catalog/product-queries.ts#L25) |
-| POST | `/api/v1/public/quote` | [public-requests.ts:298](../../src/server/modules/orders/public-requests.ts#L298) |
+| POST | `/api/v1/public/quote` | [public-requests.ts:303](../../src/server/modules/orders/public-requests.ts#L303) |
 | GET | `/api/v1/public/selection` | [routes.ts:20](../../src/server/modules/storefront/routes.ts#L20) |
 | GET | `/api/v1/public/store` | [config.ts:12](../../src/server/modules/store/config.ts#L12) |
-| GET | `/api/v1/public/track/:token` | [public-requests.ts:247](../../src/server/modules/orders/public-requests.ts#L247) |
+| GET | `/api/v1/public/track/:token` | [public-requests.ts:248](../../src/server/modules/orders/public-requests.ts#L248) |
 | GET | `/api/v1/public/variant-filters` | [routes.ts:113](../../src/server/modules/storefront/routes.ts#L113) |
 | GET | `/robots.txt` | [seo.ts:29](../../src/server/modules/storefront/seo.ts#L29) |
 | GET | `/sitemap-products/:page` | [seo.ts:75](../../src/server/modules/storefront/seo.ts#L75) |

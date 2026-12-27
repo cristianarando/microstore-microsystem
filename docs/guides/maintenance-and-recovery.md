@@ -5,11 +5,18 @@ Keep the release package, the store's environment and keys, and a verified porta
 ## Check the store and its backups
 
 - Use `/api/v1/health` for the running version. As the owner, open “Respaldos e integridad” and check the foreign-key, physical stock, reservation and cash reconciliation counters. A healthy result shows zero errors.
-- The process runs daily maintenance at **03:00 Bolivia time** and checks for overdue work on startup. It expires eligible pending requests and handles scheduled backups. For an on-demand run choose “Crear respaldo”. Refresh until its status is “Completado”.
+- The process runs daily maintenance at **03:00 Bolivia time** and checks for overdue work on startup. A completed backup less than 20 hours old suppresses the startup copy. The daily job still runs after a recent manual copy. A request that has passed its confirmation deadline cannot reserve stock, even before the daily job cancels it. For an on-demand run choose “Crear respaldo”. Refresh until its status is “Completado”.
 - Set `EXTERNAL_BACKUP_DIR` to the absolute path of a pre-mounted external disk or network storage directory, for example `E:/MicrostoreBackups/Acme` or `/mnt/store-backups/acme`. Create the directory first, grant the service account access and restart with the setting.
-- The service stages each copy, reads the files back, verifies SHA-256 and publishes a completed directory named for the run. Check the owner's external-copy status and time after the first backup. The page flags a verified copy older than 36 hours or a copy that has never been verified. If a copy fails, check the mount, free space and permissions, then create another backup. The local backup remains available. Manage retention separately on the external destination.
+- The service stages each copy, reads the files back, verifies SHA-256 and publishes a completed directory named for the run. Check the owner's external-copy status and time after the first backup. The page flags a copy older than 24 hours and shows the most recent local snapshot, successful external verification and recorded restore. A failed external transfer gets one automatic retry. If the retry fails, check the mount, free space and permissions, then create another backup. The local backup remains available. Manage retention separately on the external destination.
 
 A portable backup consists of `snapshot.enc`, `manifest.json` and every file listed in the manifest under `media/`, which can include database parts, product images and private expense attachments. Keep the entire completed directory together. The main download button supplies only the encrypted snapshot.
+
+## Reconcile an existing installation
+
+1. Keep the current release and a verified portable backup. Rehearse the upgrade and restore on isolated storage. Retain a copy of the original evidence.
+2. Run the new migrations on the rehearsal store. Check the owner’s stock, reservation, cash and cost counters in “Respaldos e integridad”. A drawer with missing close amounts or a mismatch in its ledger requires investigation. A correctly recorded cash difference is valid.
+3. A historic fractional unit cost raises an alert. It still permits the original evidence to be backed up and restored. For each affected branch, use the cost review in “Inventario”. See the [user guide](user-manual.md). Review pre-existing integer values against invoices too. An integer check cannot reveal earlier rounding drift.
+4. Test a sale, exchange, transfer, external copy and restore with disposable data before accepting the upgrade. Confirm the external mount, free space, permissions, timestamps and restoration duration on the target host. If rollback is necessary, restore the previous release and its matching pre-upgrade snapshot together. Reconcile post-upgrade transactions before resuming service.
 
 ## Download a portable copy on demand
 

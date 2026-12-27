@@ -16,6 +16,7 @@ For installation, onboarding, daily operations and recovery, use the [field guid
 | [03 — C4 Architecture & Modules](03-c4-architecture.md) | C1–C4 architecture views, vertical slices, and atomic idempotency design | `flowchart TD`, `sequenceDiagram` |
 | [04 — Data Model & Invariants](04-data-model.md) | Domain ER diagrams, append-only SQLite triggers, optimistic locks, and migrations | `erDiagram` |
 | [05 — Security & Operations](05-security-and-operations.md) | Auth, MFA, recovery links, AES-256-GCM backups, env vars, and operations | `flowchart LR`, `sequenceDiagram` |
+| [06 — Retail API contract](06-retail-api.md) | Branch and shift scope, costs, checkout recovery, export formats and upgrade sequence | — |
 | [Generated HTTP Route Inventory](reference/routes.md) | Auto-generated inventory of HTTP handlers linked to exact source lines | — |
 | [Generated Schema Dictionary](reference/schema.md) | Columns, foreign keys, indexes, and triggers across the application tables | — |
 
