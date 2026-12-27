@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { type AppEnv } from "../../core/contracts";
-import { pageRows } from "../../core/pagination";
+import { pageRows, searchWords } from "../../core/pagination";
 import { withOptions } from "./variant-options";
 
 export const publicProductRoutes = new Hono<AppEnv>();
@@ -72,12 +72,41 @@ publicProductRoutes.get("/products", async (c) => {
 });
 
 productQueryRoutes.get("/products", async (c) => {
-  const archived = c.req.query("archived") === "1" ? 1 : 0;
+  const filters = ["p.archived=?"];
+  const values: (string | number)[] = [c.req.query("archived") === "1" ? 1 : 0];
+  for (const [key, column] of [
+    ["category", "p.category_id"],
+    ["product_id", "p.id"],
+  ]) {
+    const value = c.req.query(key);
+    if (value) {
+      filters.push(column + "=?");
+      values.push(value);
+    }
+  }
+  if (c.req.query("sellable") === "1")
+    filters.push("v.active=1 AND i.offered=1");
+  const held = c.req.query("held_id");
+  if (held) {
+    filters.push(
+      "v.id IN (SELECT json_extract(j.value,'$.variant_id') FROM held_tickets t,json_each(t.items) j WHERE t.branch_id=active_branch() AND t.id=?)",
+    );
+    values.push(held);
+  }
+  for (const word of searchWords(c.req.query("q"))) {
+    filters.push(
+      "instr(search_fold(p.name||' '||v.sku||' '||v.attributes||' '||COALESCE(v.barcode,'')||' '||COALESCE(c.name,'')),search_fold(?))>0",
+    );
+    values.push(word);
+  }
   const result = await pageRows(
     c,
     c.env.DB,
-    productQuery + " WHERE p.archived=? ORDER BY p.created_at DESC LIMIT 1000",
-    archived,
+    productQuery +
+      " WHERE " +
+      filters.join(" AND ") +
+      " ORDER BY p.created_at DESC",
+    ...values,
   );
   if (c.get("user").role === "SELLER") result.forEach((i) => delete i.avg_cost);
   return c.json(result.map(withOptions));

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { api } from "../src/client/core/api";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testStore, type TestStore } from "./helpers/store";
 import { one, sql } from "../src/server/core/db";
 import { mapCsv, openCsv } from "../src/client/features/catalog/catalog-csv";
@@ -513,4 +514,93 @@ it("shows held work to the owner and allows cancellation only in its branch", as
   ).toBe(409);
   await ok(path, {}, { method: "DELETE" });
   expect(await ok("/pos/held")).toEqual([]);
+});
+
+it("auto paging returns all 5101 records or explicitly signals truncation", async () => {
+  let calls = 0;
+  vi.stubGlobal("location", { origin });
+  vi.stubGlobal("fetch", async () => {
+    calls++;
+    return Response.json(
+      Array.from(
+        { length: calls === 52 ? 1 : 100 },
+        (_, i) => (calls - 1) * 100 + i,
+      ),
+      {
+        headers: calls === 52 ? {} : { "X-Next-Cursor": "next" + calls },
+      },
+    );
+  });
+  try {
+    const all = await api<number[]>("/admin/products");
+
+    expect(all.length).toBe(5101);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("the initial HTML only links offered products", async () => {
+  const v = await product("OCULTO", 3);
+  await ok(
+    "/admin/inventory/" + v.variant_id + "/availability",
+    { offered: false, available_today: true },
+    { method: "PATCH" },
+  );
+  const parsed = await ok("/public/selection");
+  const html = await (
+    await store.fetch(new Request(origin + "/catalogo"))
+  ).text();
+  const linked = await store.fetch(
+    new Request(origin + "/producto/oculto--" + v.id),
+  );
+
+  expect(parsed.total).toBe(0);
+  expect(linked.status).toBe(404);
+  expect(html.includes("oculto--" + v.id)).toBe(false);
+});
+
+it("POS product loading includes the oldest of 5101 real SQLite variants", async () => {
+  const db = store.env.DB;
+  const numbers =
+    "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n < 5101) ";
+  await db.batch([
+    sql(
+      db,
+      numbers +
+        "INSERT INTO products(id,name,created_at) SELECT printf('p%05d',n),printf('Artículo %05d',n),'2026-06-01' FROM seq",
+    ),
+    sql(
+      db,
+      numbers +
+        "INSERT INTO variants(id,product_id,sku,attributes,price) SELECT printf('v%05d',n),printf('p%05d',n),printf('S%05d',n),'Única',2000 FROM seq",
+    ),
+    sql(db, "INSERT INTO inventory(variant_id) SELECT id FROM variants"),
+  ]);
+  const count = (await one(db, "SELECT count(*) AS n FROM inventory"))!.n;
+  let calls = 0,
+    bytes = 0;
+  vi.stubGlobal("location", { origin });
+  vi.stubGlobal("fetch", async (raw: string | URL) => {
+    calls++;
+    const res = await store.fetch(
+      new Request(new URL(raw, origin), {
+        headers: { Origin: origin, Cookie: cookie },
+      }),
+    );
+    const body = await res.arrayBuffer();
+    bytes += body.byteLength;
+    return new Response(body, { status: res.status, headers: res.headers });
+  });
+  try {
+    const data = await api<Array<{ sku: string }>>("/admin/products");
+
+    expect(data.length).toBe(count);
+    expect(calls).toBe(52);
+    expect(bytes).toBeGreaterThan(0);
+    const match = await ok("/admin/products?q=S00001&sellable=1");
+    expect(match.map((p: { sku: string }) => p.sku)).toEqual(["S00001"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

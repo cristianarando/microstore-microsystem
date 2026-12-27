@@ -204,7 +204,7 @@ export async function renderPublicHtml(c: any, response: Response) {
   } else {
     const products = await rows(
       c.env.DB,
-      "SELECT p.id,p.name,MIN(v.price) AS price FROM products p JOIN variants v ON v.product_id=p.id WHERE p.published=1 AND p.archived=0 AND v.active=1 GROUP BY p.id ORDER BY p.name LIMIT 24",
+      "SELECT p.id,p.name,MIN(v.price) AS price FROM products p JOIN variants v ON v.product_id=p.id JOIN catalog_availability a ON a.variant_id=v.id WHERE p.published=1 AND p.archived=0 AND v.active=1 GROUP BY p.id ORDER BY p.name LIMIT 24",
     );
     markup = `<main><h1>${escape(store)}</h1><p>${escape(description)}</p><nav>${products.map((p) => `<a href="/producto/${escape(productSlug(p as any))}">${escape(p.name)} · Bs ${(p.price / 100).toFixed(2)}</a>`).join(" ")}</nav></main>`;
   }

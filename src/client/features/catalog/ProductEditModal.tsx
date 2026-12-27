@@ -5,29 +5,45 @@ import { toCents } from "../../core/format";
 import { useApp } from "../../core/context";
 import { fstr, useAction, useData } from "../../core/hooks";
 import { uploadImage } from "../../core/images";
-import { Button, ErrorBox, Field, Form, Modal, MoneyInput } from "../../components";
+import {
+  Button,
+  ErrorBox,
+  Field,
+  Form,
+  Modal,
+  MoneyInput,
+} from "../../components";
 import { VariantFormFields } from "./VariantAttributes";
 import { VariantControls } from "./VariantControls";
 
 export function ProductEditModal({
   productId,
-  all,
   onClose,
 }: {
   productId: string;
-  all: any[];
   onClose: () => void;
 }) {
-  const { refresh, user } = useApp(),
+  const { refresh, user, revision } = useApp(),
     { data: categories } = useData<any[]>("/admin/categories"),
-    variants = all.filter((p) => p.product_id === productId),
+    {
+      data: all,
+      error,
+      loading,
+    } = useData<any[]>(
+      "/admin/products?product_id=" + encodeURIComponent(productId),
+      revision,
+    ),
+    variants = all ?? [],
     product = variants[0],
     action = useAction();
   if (!product)
     return (
       <Modal title="Editar producto" onClose={onClose}>
         <p className="info-note">
-          Este producto ya no está disponible en la lista actual.
+          {loading
+            ? "Cargando variantes…"
+            : error ||
+              "Este producto ya no está disponible en la lista actual."}
         </p>
       </Modal>
     );

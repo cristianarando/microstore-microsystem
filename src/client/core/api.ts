@@ -94,7 +94,7 @@ export async function api<T = any>(
   if (Array.isArray(data) && (!options.method || options.method === "GET")) {
     let cursor = response.headers.get("X-Next-Cursor");
     const seen = new Set<string>();
-    while (cursor && seen.size < 50) {
+    while (cursor) {
       if (seen.has(cursor))
         throw new Error("No se pudo continuar la paginación.");
       seen.add(cursor);

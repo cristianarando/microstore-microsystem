@@ -5,12 +5,7 @@ import { foldSearch, matchesVariant } from "../../../shared/product-search";
 import { ApiError, command } from "../../core/api";
 import { date, labels, money } from "../../core/format";
 import { useApp } from "../../core/context";
-import {
-  fstr,
-  useData,
-  useDebouncedValue,
-  usePagedData,
-} from "../../core/hooks";
+import { fstr, useDebouncedValue, usePagedData } from "../../core/hooks";
 import {
   Button,
   DataTable,
@@ -34,7 +29,15 @@ export function InventoryPage() {
       data: products,
       error,
       loading,
-    } = useData<any[]>(tab === "balances" ? "/admin/products" : null, revision),
+      hasMore: moreProducts,
+      loadingMore: loadingProducts,
+      loadMore: loadProducts,
+    } = usePagedData<any>(
+      tab === "balances"
+        ? "/admin/products?q=" + encodeURIComponent(debounced)
+        : null,
+      revision,
+    ),
     {
       data: movements,
       error: movementError,
@@ -70,6 +73,12 @@ export function InventoryPage() {
         title="Inventario"
         description="Cada unidad tiene una historia. Consulta existencias y movimientos."
       />
+      {tab === "balances" && (moreProducts || !!search) && (
+        <p className="info-note">
+          El selector de conteos y traslados usa las variantes cargadas. Busca
+          el SKU en saldos para localizar otra variante.
+        </p>
+      )}
       {tab === "balances" && <BranchStockPanel products={products ?? []} />}
       <div className="tabs">
         <button
@@ -117,67 +126,74 @@ export function InventoryPage() {
             }
           />
         ) : tab === "balances" ? (
-          <DataTable
-            mobileCards
-            headers={[
-              "Producto / variante",
-              "SKU",
-              "Físico",
-              "Reservado",
-              "Disponible",
-              "Costo medio",
-              "",
-            ]}
-          >
-            {balances.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <strong>{p.name}</strong>
-                  <small>{p.attributes}</small>
-                </td>
-                <td data-label="SKU" className="mono">
-                  {p.sku}
-                </td>
-                <td data-label="Físico">
-                  {p.counted ? p.on_hand : "Último saldo: " + p.on_hand}
-                </td>
-                <td data-label="Reservado">{p.reserved}</td>
-                <td data-label="Disponible">
-                  <span
-                    className={
-                      p.counted && p.on_hand - p.reserved <= p.minimum
-                        ? "low stock-number"
-                        : "stock-number"
-                    }
-                  >
-                    {p.counted
-                      ? p.available
-                      : p.available
-                        ? "Sin conteo"
-                        : "Agotado"}
-                  </span>
-                </td>
-                <td data-label="Costo medio">
-                  {p.avg_cost === null ? "Sin determinar" : money(p.avg_cost)}
-                </td>
-                <td>
-                  <div className="branch-stock-actions">
-                    <BranchAvailability variant={p} />
-                    <Button
-                      disabled={!p.counted}
-                      variant="secondary compact"
-                      onClick={() => {
-                        setDelta("");
-                        setSelected(p);
-                      }}
+          <>
+            <DataTable
+              mobileCards
+              headers={[
+                "Producto / variante",
+                "SKU",
+                "Físico",
+                "Reservado",
+                "Disponible",
+                "Costo medio",
+                "",
+              ]}
+            >
+              {balances.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.name}</strong>
+                    <small>{p.attributes}</small>
+                  </td>
+                  <td data-label="SKU" className="mono">
+                    {p.sku}
+                  </td>
+                  <td data-label="Físico">
+                    {p.counted ? p.on_hand : "Último saldo: " + p.on_hand}
+                  </td>
+                  <td data-label="Reservado">{p.reserved}</td>
+                  <td data-label="Disponible">
+                    <span
+                      className={
+                        p.counted && p.on_hand - p.reserved <= p.minimum
+                          ? "low stock-number"
+                          : "stock-number"
+                      }
                     >
-                      Ajustar
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                      {p.counted
+                        ? p.available
+                        : p.available
+                          ? "Sin conteo"
+                          : "Agotado"}
+                    </span>
+                  </td>
+                  <td data-label="Costo medio">
+                    {p.avg_cost === null ? "Sin determinar" : money(p.avg_cost)}
+                  </td>
+                  <td>
+                    <div className="branch-stock-actions">
+                      <BranchAvailability variant={p} />
+                      <Button
+                        disabled={!p.counted}
+                        variant="secondary compact"
+                        onClick={() => {
+                          setDelta("");
+                          setSelected(p);
+                        }}
+                      >
+                        Ajustar
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+            <LoadMore
+              hasMore={moreProducts}
+              loading={loadingProducts}
+              onLoadMore={loadProducts}
+            />
+          </>
         ) : (
           <>
             <DataTable

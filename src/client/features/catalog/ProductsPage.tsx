@@ -4,13 +4,19 @@ import { foldSearch, matchesVariant } from "../../../shared/product-search";
 import { branchUrl, command } from "../../core/api";
 import { money } from "../../core/format";
 import { can, useApp } from "../../core/context";
-import { useAction, useData } from "../../core/hooks";
+import {
+  useAction,
+  useData,
+  useDebouncedValue,
+  usePagedData,
+} from "../../core/hooks";
 import {
   Button,
   DataTable,
   Empty,
   ErrorBox,
   Loading,
+  LoadMore,
   PageHeading,
   ProductArt,
   SearchBox,
@@ -22,18 +28,30 @@ import { ProductImportModal } from "./ProductImportModal";
 export function ProductsPage() {
   const { revision, refresh, user } = useApp(),
     [showArchived, setShowArchived] = useState(false),
-    { data, error, loading } = useData<any[]>(
-      "/admin/products" + (showArchived ? "?archived=1" : ""),
-      revision,
-    ),
     [search, setSearch] = useState(""),
     [category, setCategory] = useState(""),
+    debounced = useDebouncedValue(search.trim()),
+    { data: categories } = useData<{ id: string; name: string }[]>(
+      "/admin/categories",
+      revision,
+    ),
+    { data, error, loading, hasMore, loadingMore, loadMore } =
+      usePagedData<any>(
+        "/admin/products?" +
+          new URLSearchParams({
+            q: debounced,
+            category,
+            archived: showArchived ? "1" : "0",
+          }),
+        revision,
+      ),
     [modal, setModal] = useState<any>(null),
     action = useAction();
   const words = foldSearch(search.trim()).split(/\s+/);
   const items =
     data?.filter(
-      (p) => matchesVariant(words, p) && (!category || p.category === category),
+      (p) =>
+        matchesVariant(words, p) && (!category || p.category_id === category),
     ) ?? [];
   const filtered = Boolean(search.trim() || category);
   return (
@@ -66,6 +84,11 @@ export function ProductsPage() {
         }
       />
       <ErrorBox message={error || action.error} />
+      {(hasMore || filtered) && (
+        <p className="info-note">
+          Las cifras corresponden a las variantes cargadas de esta búsqueda.
+        </p>
+      )}
       <div className="mini-stats">
         {showArchived ? (
           <>
@@ -125,10 +148,10 @@ export function ProductsPage() {
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="">Todas las categorías</option>
-            {Array.from(
-              new Set(data?.map((p) => p.category).filter(Boolean)),
-            ).map((c: any) => (
-              <option key={c}>{c}</option>
+            {categories?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
             ))}
           </select>
           {can(user, "finance") && (
@@ -263,6 +286,11 @@ export function ProductsPage() {
             }
           />
         )}
+        <LoadMore
+          hasMore={hasMore}
+          loading={loadingMore}
+          onLoadMore={loadMore}
+        />
       </div>
       {modal === "new" && (
         <ProductCreateModal
@@ -279,7 +307,6 @@ export function ProductsPage() {
       {modal?.editProductId && (
         <ProductEditModal
           productId={modal.editProductId}
-          all={data ?? []}
           onClose={() => setModal(null)}
         />
       )}

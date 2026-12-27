@@ -36,11 +36,6 @@ export function PosPage() {
     [customer, setCustomer] = useState(
       sessionStorage.getItem("microstore-pos-customer:" + actorScope) ?? "",
     ),
-    {
-      data: products,
-      error,
-      loading,
-    } = useData<RegisterProduct[]>("/admin/products", revision),
     { data: categories } = useData<any[]>("/admin/categories", revision),
     {
       data: cash,
@@ -168,7 +163,7 @@ export function PosPage() {
           </span>
         }
       />
-      <ErrorBox message={recoveryError || error || cashError} />
+      <ErrorBox message={recoveryError || cashError} />
       {!current && !cashLoading && !cashError && (
         <div className="notice">
           Necesitas abrir una sesión de caja para finalizar ventas.{" "}
@@ -194,9 +189,7 @@ export function PosPage() {
       </nav>
       <div className="pos-layout" data-section={section} inert={reviewing}>
         <RegisterCatalog
-          products={products ?? []}
           categories={categories ?? []}
-          loading={loading}
           cart={cart}
           add={(variant) => setCart((items) => addItem(items, variant))}
         />
@@ -268,22 +261,35 @@ export function PosPage() {
               <div key={t.id} className="row-actions">
                 <Button
                   variant="secondary"
-                  onClick={() => {
-                    const lines = t.items.map((line: CartItem) => {
-                      const p = products?.find((p) => p.id === line.variant_id);
-                      return {
-                        ...line,
-                        name: p?.name ?? "Producto retirado",
-                        attributes: p?.attributes ?? "",
-                        sku: p?.sku ?? "",
-                        available: p?.available ?? 0,
-                        image_key: p?.image_key,
-                      };
-                    });
-                    setCart(lines);
-                    setCustomer(t.customer_id ?? "");
-                    setHeldId(t.id);
-                    setTicketName(t.name);
+                  disabled={reviewing}
+                  onClick={async () => {
+                    setReviewing(true);
+                    try {
+                      const products = await api<RegisterProduct[]>(
+                        "/admin/products?held_id=" + encodeURIComponent(t.id),
+                      );
+                      const lines = t.items.map((line: CartItem) => {
+                        const p = products?.find(
+                          (p) => p.id === line.variant_id,
+                        );
+                        return {
+                          ...line,
+                          name: p?.name ?? "Producto retirado",
+                          attributes: p?.attributes ?? "",
+                          sku: p?.sku ?? "",
+                          available: p?.available ?? 0,
+                          image_key: p?.image_key,
+                        };
+                      });
+                      setCart(lines);
+                      setCustomer(t.customer_id ?? "");
+                      setHeldId(t.id);
+                      setTicketName(t.name);
+                    } catch (e) {
+                      setReviewMessage((e as Error).message);
+                    } finally {
+                      setReviewing(false);
+                    }
                   }}
                 >
                   Retomar {t.name}

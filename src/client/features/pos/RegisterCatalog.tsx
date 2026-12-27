@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { can, useApp } from "../../core/context";
 import { money } from "../../core/format";
-import { Empty, Loading, ProductArt, SearchBox } from "../../components";
+import { useDebouncedValue, usePagedData } from "../../core/hooks";
+import {
+  Empty,
+  Loading,
+  ProductArt,
+  SearchBox,
+  LoadMore,
+  ErrorBox,
+} from "../../components";
 import { foldSearch, matchesVariant } from "../../../shared/product-search";
 import { remainingQuantity, type CartItem } from "../checkout/cart";
 import type { CartVariant } from "../checkout/cart";
@@ -17,21 +25,25 @@ export type RegisterProduct = CartVariant & {
 };
 
 export function RegisterCatalog({
-  products,
   categories,
-  loading,
   cart,
   add,
 }: {
-  products: RegisterProduct[];
   categories: { id: string; name: string }[];
-  loading: boolean;
   cart: CartItem[];
   add: (variant: RegisterProduct) => void;
 }) {
-  const { user } = useApp();
+  const { user, revision } = useApp();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const query = useDebouncedValue(search.trim());
+  const { data, loading, error, hasMore, loadingMore, loadMore } =
+    usePagedData<RegisterProduct>(
+      "/admin/products?" +
+        new URLSearchParams({ sellable: "1", category, q: query }),
+      revision,
+    );
+  const products = data ?? [];
   const words = foldSearch(search.trim()).split(/\s+/),
     items = products.filter(
       (p) =>
@@ -78,6 +90,7 @@ export function RegisterCatalog({
           </button>
         ))}
       </div>
+      <ErrorBox message={error} />
       {loading ? (
         <Loading />
       ) : items.length ? (
@@ -122,6 +135,7 @@ export function RegisterCatalog({
           }
         />
       )}
+      <LoadMore hasMore={hasMore} loading={loadingMore} onLoadMore={loadMore} />
     </section>
   );
 }
