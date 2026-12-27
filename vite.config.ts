@@ -18,6 +18,14 @@ export default defineConfig(({ mode }) => ({
       });
     },
   }],
-  build: { outDir: "dist/client", emptyOutDir: true },
+  build: {
+    outDir: "dist/client",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: { framework: ["react", "react-dom", "react-router-dom"] },
+      },
+    },
+  },
   server: { host: "127.0.0.1", fs: { deny: [".env", ".env.*", "**/.dev.vars*", "**/.wrangler/**", "**/outputs/**", "**/*.sqlite*", "**/objects/**", "**/.git/**", "**/*.{crt,pem}"] } },
 }));
