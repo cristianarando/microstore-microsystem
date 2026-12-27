@@ -10,6 +10,7 @@ import { CartLines } from "../checkout/CartLines";
 import { basket, addItem, type CartItem } from "../checkout/cart";
 import { readSavedCart } from "../checkout/saved-cart";
 import { OrderDetailModal } from "../orders";
+import { useRecentConfirmation } from "../checkout/recent-confirmation";
 import { useCheckoutRecovery } from "../checkout/checkout-recovery";
 import { PosCheckout, type PosPayload } from "./PosCheckout";
 import { reconcileSale, type RegisterReview } from "../checkout/sale-review";
@@ -51,26 +52,15 @@ export function PosPage() {
     [reviewing, setReviewing] = useState(false),
     [reviewMessage, setReviewMessage] = useState(""),
     [section, setSection] = useState<"catalog" | "sale">("catalog"),
-    [receipt, setReceipt] = useState<any>(() => {
-      try {
-        const durable = localStorage.getItem(
-          "microstore-receipt:" + actorScope,
-        );
-        if (durable) return JSON.parse(durable);
-        const saved = JSON.parse(
-          sessionStorage.getItem("microstore-last-receipt") ?? "null",
-        );
-        return saved?.actor === user.id &&
-          (saved.result?.branch_id ?? "principal") ===
-            (clientBranch() ?? "principal")
-          ? saved.result
-          : null;
-      } catch {
-        return null;
-      }
-    });
+    [viewReceipt, setViewReceipt] = useState<string | null>(null);
+  const {
+    value: receipt,
+    save: setReceipt,
+    control: privacy,
+  } = useRecentConfirmation<any>("microstore-receipt:" + actorScope, 8);
   const {
     pending: restored,
+    pendingSince,
     submit: sendCheckout,
     error: recoveryError,
   } = useCheckoutRecovery<PosPayload>(
@@ -79,22 +69,13 @@ export function PosPage() {
     user.id,
   );
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "microstore-receipt:" + actorScope) {
-        setReceipt(event.newValue ? JSON.parse(event.newValue) : null);
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [user.id]);
-  useEffect(() => {
     sessionStorage.setItem(
       "microstore-pos-cart:" + actorScope,
       JSON.stringify(cart),
     );
   }, [user.id, cart]);
   const dismissReceipt = () => {
-    localStorage.removeItem("microstore-receipt:" + actorScope);
+    setViewReceipt(null);
     sessionStorage.removeItem("microstore-last-receipt");
     setReceipt(null);
   };
@@ -361,6 +342,7 @@ export function PosPage() {
                 {reviewMessage}
               </p>
             )}
+            {privacy}
             <small>
               <ShieldCheck size={13} />
               Comprobante comercial no fiscal
@@ -428,6 +410,7 @@ export function PosPage() {
             }
           }
           restored={restored}
+          pendingSince={pendingSince}
           onConflict={(err) => {
             setReview(null);
             setSection("sale");
@@ -447,10 +430,6 @@ export function PosPage() {
                 ...(customer ? { customer_id: customer } : {}),
               },
               (result) => {
-                localStorage.setItem(
-                  "microstore-receipt:" + actorScope,
-                  JSON.stringify(result),
-                );
                 setReview(null);
                 setSection("catalog");
                 setReviewMessage("");
@@ -466,19 +445,19 @@ export function PosPage() {
           }
         />
       )}
-      {receipt && !receipt.detail && !restored && !review && (
+      {receipt && !viewReceipt && !restored && !review && (
         <SaleReceipt
           receipt={receipt}
           onClose={dismissReceipt}
           onView={() => {
             const id = receipt.id;
             dismissReceipt();
-            setReceipt({ detail: id });
+            setViewReceipt(id);
           }}
         />
       )}
-      {receipt?.detail && (
-        <OrderDetailModal id={receipt.detail} onClose={dismissReceipt} />
+      {viewReceipt && (
+        <OrderDetailModal id={viewReceipt} onClose={dismissReceipt} />
       )}
     </>
   );

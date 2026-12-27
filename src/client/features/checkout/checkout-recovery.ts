@@ -5,7 +5,7 @@ import {
   previousCheckoutKey,
 } from "../../core/api";
 
-type Attempt<T> = { id: string; body: T };
+type Attempt<T> = { id: string; body: T; startedAt?: string };
 const table = "pending";
 
 // Read and conditionally replace one record in a single transaction, even across tabs.
@@ -110,7 +110,9 @@ export function useCheckoutRecovery<T>(
     const id = pending?.id ?? crypto.randomUUID();
     const attempt = await change<T>(
       scope,
-      (saved) => saved ?? (pending ? null : { id, body }),
+      (saved) =>
+        saved ??
+        (pending ? null : { id, body, startedAt: new Date().toISOString() }),
     );
     if (!attempt || attempt.id !== id) {
       setPending(attempt);
@@ -148,5 +150,10 @@ export function useCheckoutRecovery<T>(
       throw e;
     }
   }
-  return { pending: pending?.body ?? null, submit, error };
+  return {
+    pending: pending?.body ?? null,
+    pendingSince: pending?.startedAt,
+    submit,
+    error,
+  };
 }

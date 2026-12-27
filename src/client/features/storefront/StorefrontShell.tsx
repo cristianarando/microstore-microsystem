@@ -15,14 +15,7 @@ import { DepartmentsPage, HomePage, ShoppingHelpPage } from "./ShopPages";
 import { CatalogPage } from "./CatalogPage";
 import { ProductPage } from "./ProductPage";
 import type { Category, OrderResult } from "./shop-types";
-
-function readLocal<T>(key: string, defaultValue: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? defaultValue;
-  } catch {
-    return defaultValue;
-  }
-}
+import { useRecentConfirmation } from "../checkout/recent-confirmation";
 
 function NotFoundPage() {
   useShopTitle("Página no encontrada");
@@ -113,20 +106,15 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
   const categories = data ?? [];
   const { cart, update } = useShoppingBag();
   const [bagNotice, setBagNotice] = useState("");
-  const [result, setResult] = useState<OrderResult | null>(() =>
-    readLocal("microstore-last-order", null),
-  );
+  const {
+    value: result,
+    save: setResult,
+    control: privacy,
+  } = useRecentConfirmation<OrderResult>("microstore-last-order", 24);
   const { pending, send, rejection } = useOrderSubmission(
     (recorded, purchased) => {
-      if (
-        readLocal<OrderResult | null>("microstore-last-order", null)?.code ===
-        recorded.code
-      ) {
-        setResult(recorded);
-        return;
-      }
-      localStorage.setItem("microstore-last-order", JSON.stringify(recorded));
       setResult(recorded);
+      if (recorded.code === result?.code) return;
       update((items) =>
         items.flatMap((item) => {
           const ordered = purchased.find(
@@ -140,14 +128,6 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
       window.scrollTo(0, 0);
     },
   );
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "microstore-last-order")
-        setResult(readLocal("microstore-last-order", null));
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
   const previousPath = useRef(location.pathname);
   useEffect(() => {
     if (previousPath.current !== location.pathname) {
@@ -165,7 +145,6 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
       result={result}
       onHide={() => {
         setResult(null);
-        localStorage.removeItem("microstore-last-order");
       }}
     />
   );
@@ -288,6 +267,7 @@ export function StorefrontShell({ children }: { children?: ReactNode }) {
                 >
                   <Crumbs current="Mi bolsa" />
                   <h1>Mi bolsa de compras</h1>
+                  {privacy}
                   {!pending && !rejection && confirmation}
                   <ErrorBox message={rejection} />
                   {pending ? (

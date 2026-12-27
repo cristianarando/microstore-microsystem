@@ -748,3 +748,18 @@ it("a missing external destination is surfaced to the caller and operator", asyn
   expect(summary.external.last.status).toBe("FAILED");
   expect(status).toMatchObject({ external: "FAILED" });
 });
+
+it("HTML framing and API no-store policies are active", async () => {
+  const doc = await store.fetch(new Request(origin + "/admin"));
+  const csp = doc.headers.get("Content-Security-Policy") ?? "";
+  const apiStatus = await store.fetch(new Request(origin + "/api/v1/health"));
+
+  expect(doc.headers.get("X-Frame-Options")).toBe("SAMEORIGIN");
+  const privatePage = await store.fetch(
+    new Request(origin + "/pedido/ejemplo"),
+  );
+  expect(privatePage.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(privatePage.headers.get("Cache-Control")).toBe("no-store");
+  expect(csp).toContain("frame-ancestors 'self'");
+  expect(apiStatus.headers.get("Cache-Control")).toBe("no-store");
+});

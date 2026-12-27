@@ -5,6 +5,7 @@ import { api, setCommandActor } from "./core/api";
 import { readableBrandColor } from "./core/brand-color";
 import { AppContext, can, useApp } from "./core/context";
 import { Loading } from "./components";
+import { clearReceipts } from "./features/checkout/recent-confirmation";
 import { AppRoutes } from "./routes";
 
 export { AppContext, AppRoutes, can, useApp };
@@ -20,6 +21,7 @@ export function App() {
     [online, setOnline] = useState(navigator.onLine);
 
   const updateUser = (next: any) => {
+    if (!next) clearReceipts();
     setCommandActor(next?.id ?? null);
     if (next?.branch_ids?.length) {
       const storageKey = "microstore-branch:" + next.id;
@@ -33,7 +35,6 @@ export function App() {
     const expired = () => {
       updateUser(null);
       setAuthChecked(true);
-      sessionStorage.removeItem("microstore-last-receipt");
     };
     window.addEventListener("microstore-auth-expired", expired);
     return () => window.removeEventListener("microstore-auth-expired", expired);

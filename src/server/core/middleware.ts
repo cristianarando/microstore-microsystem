@@ -6,7 +6,8 @@ import { Problem, type AppEnv } from "./contracts";
 import { hash, one, uid } from "./db";
 import { currentUser } from "../modules/auth";
 
-const restoreUpload = /^\/api\/v1\/operations\/restore\/(?:start|[^/]+\/media)$/;
+const restoreUpload =
+  /^\/api\/v1\/operations\/restore\/(?:start|[^/]+\/media)$/;
 
 export function applyCoreMiddleware(app: Hono<AppEnv>) {
   app.use("*", async (c, next) => {
@@ -14,7 +15,17 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
     await next();
     c.header("X-Request-Id", c.get("requestId"));
     c.header("X-Content-Type-Options", "nosniff");
-    c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.header("X-Frame-Options", "SAMEORIGIN");
+    const privateUrl =
+      /^\/(pedido|recuperar|api\/v1\/public\/track)(\/|$)/.test(c.req.path);
+    c.header(
+      "Referrer-Policy",
+      privateUrl ? "no-referrer" : "strict-origin-when-cross-origin",
+    );
+    if (privateUrl) {
+      c.header("X-Robots-Tag", "noindex, nofollow");
+      c.header("Cache-Control", "no-store");
+    }
     c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     c.header(
       "Strict-Transport-Security",
@@ -89,7 +100,11 @@ export function applyCoreMiddleware(app: Hono<AppEnv>) {
         c.req.path.startsWith("/api/v1/admin/config") ||
         c.req.path.startsWith("/api/v1/admin/backups");
       if (config?.maintenance_mode && !administrative)
-        throw new Problem(503, "MAINTENANCE", "La tienda está en mantenimiento.");
+        throw new Problem(
+          503,
+          "MAINTENANCE",
+          "La tienda está en mantenimiento.",
+        );
     }
     await next();
   });

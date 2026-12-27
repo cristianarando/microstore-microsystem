@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { can, useApp } from "../../core/context";
 import { type ApiError, isDefinitiveRejection } from "../../core/api";
-import { money, toCents } from "../../core/format";
+import { money, toCents, date } from "../../core/format";
 import { Button, ErrorBox, Field, Modal, MoneyInput } from "../../components";
 import { basket, type CartItem } from "../checkout/cart";
 import type { RegisterReview } from "../checkout/sale-review";
@@ -25,11 +25,13 @@ export function PosCheckout({
   review,
   onConflict,
   restored,
+  pendingSince,
   onClose,
   onSend,
 }: {
   review: Pick<RegisterReview, "session_id" | "methods">;
   restored: PosPayload | null;
+  pendingSince?: string;
   onConflict: (error: ApiError) => void;
   items: CartItem[];
   total: number;
@@ -169,6 +171,11 @@ export function PosCheckout({
         <div className="payment-amount">{money(net)}</div>
         {locked && !busy && (
           <p role="status" className="notice">
+            {pendingSince && (
+              <strong>
+                Intento del {date(pendingSince)} · {money(net)}.{" "}
+              </strong>
+            )}
             Falta confirmar si se registró la venta. Al recuperar la conexión,
             pulsa Verificar cobro. Si ya se guardó, verás el comprobante
             original. Si quedó sin registrar, se completará una sola vez. No
