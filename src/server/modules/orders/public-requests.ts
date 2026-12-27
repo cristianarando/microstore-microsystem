@@ -19,6 +19,7 @@ import {
 import { key } from "../../core/idempotency";
 import { rateLimit } from "../auth";
 import { cartLines, explainStockConflict, orderCode } from "./pricing";
+import { trackingExpiry } from "./tracking";
 import { settlementColumns } from "./settlement";
 
 export const publicOrderRoutes = new Hono<AppEnv>();
@@ -249,7 +250,7 @@ publicOrderRoutes.get("/track/:token", async (c) => {
   const rawToken = c.req.param("token");
   const order = await one(
     c.env.DB,
-    `SELECT o.id,o.code,o.status,o.total,o.delivery_type,b.name AS branch_name,b.address AS branch_address,o.delivery_fee,o.delivery_zone_name,o.created_at,
+    `SELECT o.id,o.code,o.status,o.total,o.delivery_type,b.name AS branch_name,b.address AS branch_address,o.delivery_fee,o.delivery_zone_name,o.created_at,o.fulfilled_at,
       CASE WHEN o.status='PENDING_CONFIRMATION' THEN (
         SELECT json_group_array(l.name || ' · ' || COALESCE(NULLIF(l.attributes,''),l.sku)) FROM order_items l
         JOIN inventory i ON i.variant_id=l.variant_id AND i.branch_id=o.branch_id JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id
@@ -261,6 +262,9 @@ publicOrderRoutes.get("/track/:token", async (c) => {
     await hash(rawToken),
   );
   if (!order)
+    throw new Problem(404, "NOT_FOUND", "No encontramos esta solicitud.");
+  const expires = await trackingExpiry(c.env.DB,c.env.TRACKING_RETENTION_DAYS,order);
+  if (expires && Date.parse(expires)<=Date.now())
     throw new Problem(404, "NOT_FOUND", "No encontramos esta solicitud.");
   const items = await rows(
     c.env.DB,
@@ -287,6 +291,7 @@ publicOrderRoutes.get("/track/:token", async (c) => {
   const { id: _internalId, ...publicOrder } = order;
   return c.json({
     ...publicOrder,
+    tracking_expires_at:expires,
     items,
     subtotal,
     whatsapp_url: whatsappUrl,

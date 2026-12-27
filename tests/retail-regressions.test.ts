@@ -981,3 +981,27 @@ it("probes a retained checkout without creating another sale or disclosing it ac
   expect((await probe("principal", "other")).status).toBe(409);
   expect(await rows(store.env.DB, "SELECT id FROM orders")).toHaveLength(1);
 });
+
+it("expires a closed order's public link under the configured policy without changing the order", async () => {
+  store.env.TRACKING_RETENTION_DAYS = 90;
+  const v = await product("PRIVADO", 2);
+  const o = await ok("/public/orders", pickup([v]));
+  const path = "/public/track/" + o.tracking_url.split("/").pop();
+  const order = "/admin/orders/" + o.id;
+  expect((await ok(path)).tracking_expires_at).toBeNull();
+  await ok(order + "/transition", {
+    status: "CANCELLED",
+    version: 1,
+    reason: "Cambio de planes",
+  });
+  const expires = (await ok(path)).tracking_expires_at;
+  expect(Date.parse(expires)).toBeGreaterThan(Date.now());
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(expires));
+    expect((await request(path)).response.status).toBe(404);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect((await ok(order)).status).toBe("CANCELLED");
+});

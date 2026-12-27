@@ -16,6 +16,7 @@ export type StoreSecrets = Partial<
     | "BACKUP_SECRET"
     | "OPERATIONS_SECRET"
     | "TRACKING_SECRET"
+    | "TRACKING_RETENTION_DAYS"
     | "EXTERNAL_BACKUP_DIR"
     | "INSTALLATION_ID"
     | "LOCAL_DEMO"
@@ -32,7 +33,11 @@ export function environmentSecrets(source: NodeJS.ProcessEnv): StoreSecrets {
     INSTALLATION_ID,
     LOCAL_DEMO,
   } = source;
+  const retention=source.TRACKING_RETENTION_DAYS;
+  if (retention!==undefined && (!/^\d+$/.test(retention) || Number(retention)<1 || Number(retention)>3650))
+    throw new Error("TRACKING_RETENTION_DAYS must be a whole number from 1 to 3650.");
   return {
+    TRACKING_RETENTION_DAYS: retention===undefined ? undefined : Number(retention),
     SETUP_TOKEN,
     AUTH_SECRET,
     BACKUP_SECRET,

@@ -47,6 +47,7 @@ export function TrackingPage() {
             <div className="eyebrow">SEGUIMIENTO DE TU SOLICITUD</div>
             <h1>{data.code}</h1>
             <Badge status={data.status} />
+            {data.tracking_expires_at && <p>Este enlace privado vence el {date(data.tracking_expires_at)} (hora de Bolivia). Guarda el código de tu pedido.</p>}
             <p>
               {data.status === "PENDING_CONFIRMATION"
                 ? unavailable.length

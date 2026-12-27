@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { authorize, Problem, type AppEnv } from "../../core/contracts";
 import { hash, one, rows, trackingToken } from "../../core/db";
 import { pageRows, searchWords } from "../../core/pagination";
+import { trackingExpiry } from "./tracking";
 import { settlementColumns } from "./settlement";
 
 export const adminOrderRoutes = new Hono<AppEnv>();
@@ -84,7 +85,9 @@ adminOrderRoutes.get("/admin/orders/:id", async (c) => {
       id,
     );
   if (!order) throw new Problem(404, "NOT_FOUND", "Pedido no encontrado.");
-  if (order.tracking_hash && c.env.TRACKING_SECRET) {
+  const expires = order.channel==="ONLINE" ? await trackingExpiry(db,c.env.TRACKING_RETENTION_DAYS,order) : null;
+  if (expires && Date.parse(expires)<=Date.now()) order.tracking_url=null;
+  else if (order.tracking_hash && c.env.TRACKING_SECRET) {
     const token = await trackingToken(id, c.env.TRACKING_SECRET);
     if ((await hash(token)) === order.tracking_hash)
       order.tracking_url = `${new URL(c.req.url).origin}/pedido/${token}`;

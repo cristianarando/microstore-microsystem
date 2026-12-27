@@ -78,6 +78,7 @@ export type Bindings = {
   runInBackground(task: Promise<unknown>): void;
   SETUP_TOKEN?: string;
   TRACKING_SECRET?: string;
+  TRACKING_RETENTION_DAYS?: number;
   LOCAL_DEMO?: string;
   AUTH_SECRET?: string;
   BACKUP_SECRET?: string;
