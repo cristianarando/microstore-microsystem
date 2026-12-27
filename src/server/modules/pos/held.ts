@@ -63,3 +63,36 @@ heldTicketRoutes.post("/pos/held", async (c) => {
     ),
   );
 });
+
+heldTicketRoutes.delete("/pos/held/:id", async (c) => {
+  const user = c.get("user");
+  authorize(user, "sales");
+  const db = c.env.DB,
+    id = c.req.param("id");
+  return c.json(
+    await atomic(
+      db,
+      "ticket-cancel:" + user.id + ":" + id,
+      key(c),
+      { id },
+      { ok: true },
+      [
+        guard(
+          db,
+          "EXISTS(SELECT 1 FROM held_tickets WHERE branch_id=active_branch() AND id=? AND (actor_id=? OR ? IN ('OWNER','ADMIN')))",
+          id,
+          user.id,
+          user.role,
+        ),
+        sql(
+          db,
+          "DELETE FROM held_tickets WHERE branch_id=active_branch() AND id=?",
+          id,
+        ),
+      ],
+      user,
+      c.get("requestId"),
+      id,
+    ),
+  );
+});

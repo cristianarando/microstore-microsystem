@@ -451,3 +451,66 @@ it("suppliers used by another location are marked as having history", async () =
   expect(before).toMatchObject({ purchase_count: 0, has_history: 1 });
   expect(result.data.code).toBe("SUPPLIER_HAS_PURCHASES");
 });
+
+it("pending counts stay actionable after 200 subsequent counts", async () => {
+  const a = await product("PENDIENTE", 5),
+    b = await product("ROTACION", 2);
+  const original = await ok("/admin/stock-counts", {
+    variant_id: a.variant_id,
+  });
+  const db = store.env.DB;
+  const actor = (await one(db, "SELECT id FROM users LIMIT 1"))!.id;
+  // The additional records only stand in for later, completed counts.
+  await db.batch(
+    Array.from({ length: 200 }, (_, i) =>
+      sql(
+        db,
+        "INSERT INTO stock_counts VALUES(?,'principal',?,2,2,?,?,?)",
+        "done" + i,
+        b.variant_id,
+        actor,
+        "2099-01-01",
+        "2099-01-01",
+      ),
+    ),
+  );
+  const pending = await ok("/admin/stock-counts");
+  const change = await request("/admin/products/" + a.id + "/counting", {
+    counted: false,
+  });
+
+  expect(change.data.code).toBe("COUNTING_PENDING");
+  expect(pending.some((c: any) => c.id === original.id)).toBe(true);
+});
+
+it("disabling a branch cannot strand a pending count", async () => {
+  const branch = await newBranch();
+  const v = await product("FISICO", 3, 2500, branch);
+  const { id } = await ok(
+    "/admin/stock-counts",
+    { variant_id: v.variant_id },
+    { branch },
+  );
+  const close = await request(
+    "/admin/branches/" + branch,
+    { ...contact, name: "Sur", active: false },
+    { method: "PATCH" },
+  );
+  expect(close.data.code).toBe("BRANCH_BUSY");
+  await ok("/admin/stock-counts/" + id + "/apply", { quantity: 3 }, { branch });
+  expect(close.response.status).toBe(409);
+});
+it("shows held work to the owner and allows cancellation only in its branch", async () => {
+  const b = await newBranch(),
+    v = await product("HOLD", 2);
+  const { id } = await ok("/pos/held", { name: "Ana", items: [v] });
+  expect((await ok("/admin/branches"))[0].pending).toContain(
+    "tickets en espera (1)",
+  );
+  const path = "/pos/held/" + id;
+  expect(
+    (await request(path, {}, { method: "DELETE", branch: b })).response.status,
+  ).toBe(409);
+  await ok(path, {}, { method: "DELETE" });
+  expect(await ok("/pos/held")).toEqual([]);
+});

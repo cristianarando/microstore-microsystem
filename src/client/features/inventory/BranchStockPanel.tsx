@@ -1,20 +1,14 @@
 import { useState } from "react";
-import { Button, ErrorBox, Field, Form } from "../../components";
+import { Button, ErrorBox, Field, Form, LoadMore } from "../../components";
 import { command, clientBranch } from "../../core/api";
 import { useApp } from "../../core/context";
-import { useAction, useData } from "../../core/hooks";
+import { useAction, usePagedData } from "../../core/hooks";
 
 export function BranchStockPanel({ products }: { products: any[] }) {
   const { revision, refresh, store } = useApp(),
     action = useAction();
-  const { data: counts, error } = useData<any[]>(
-    "/admin/stock-counts",
-    revision,
-  );
-  const { data: transfers, error: transferError } = useData<any[]>(
-    "/admin/transfers",
-    revision,
-  );
+  const counts = usePagedData("/admin/stock-counts", revision);
+  const transfers = usePagedData("/admin/transfers", revision);
   const [review, setReview] = useState<{
     id: string;
     baseline: number;
@@ -42,7 +36,7 @@ export function BranchStockPanel({ products }: { products: any[] }) {
           </select>
         </Field>
       </Form>
-      {counts?.map((c) => (
+      {counts.data?.map((c) => (
         <div key={c.id}>
           <strong>{c.sku}</strong> · Saldo al iniciar {c.baseline}
           {c.applied_at ? (
@@ -75,6 +69,11 @@ export function BranchStockPanel({ products }: { products: any[] }) {
           )}
         </div>
       ))}
+      <LoadMore
+        hasMore={counts.hasMore}
+        loading={counts.loadingMore}
+        onLoadMore={counts.loadMore}
+      />
       {review && (
         <p>
           Diferencia a aplicar: {review.quantity - review.baseline} unidades.{" "}
@@ -134,7 +133,7 @@ export function BranchStockPanel({ products }: { products: any[] }) {
           </Form>
         </>
       )}
-      {transfers?.map((t) => (
+      {transfers.data?.map((t) => (
         <p key={t.id}>
           {t.sku} · {t.quantity} unidades · {t.origin_name} →{" "}
           {t.destination_name} · {t.received_at ? "Recibido" : "En tránsito"}
@@ -151,7 +150,12 @@ export function BranchStockPanel({ products }: { products: any[] }) {
           )}
         </p>
       ))}
-      <ErrorBox message={error || transferError || action.error} />
+      <LoadMore
+        hasMore={transfers.hasMore}
+        loading={transfers.loadingMore}
+        onLoadMore={transfers.loadMore}
+      />
+      <ErrorBox message={counts.error || transfers.error || action.error} />
     </details>
   );
 }

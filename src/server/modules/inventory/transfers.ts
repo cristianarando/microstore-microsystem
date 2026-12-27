@@ -1,4 +1,5 @@
 import { receiveStock } from "./valuation";
+import { pageRows } from "../../core/pagination";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, id, Problem, type AppEnv } from "../../core/contracts";
@@ -8,7 +9,6 @@ import {
   movement,
   now,
   one,
-  rows,
   sql,
   uid,
 } from "../../core/db";
@@ -20,9 +20,10 @@ export const transferRoutes = new Hono<AppEnv>();
 transferRoutes.get("/transfers", async (c) => {
   authorize(c.get("user"), "inventory");
   return c.json(
-    await rows(
+    await pageRows(
+      c,
       c.env.DB,
-      "SELECT t.*,(t.destination=active_branch()) AS can_receive,a.name AS origin_name,b.name AS destination_name,v.sku FROM transfers t JOIN branches a ON a.id=t.origin JOIN branches b ON b.id=t.destination JOIN variants v ON v.id=t.variant_id WHERE active_branch() IN(origin,destination) ORDER BY dispatched_at DESC LIMIT 200",
+      "SELECT t.*,(t.received_at IS NULL)||t.dispatched_at AS queue_order,(t.destination=active_branch()) AS can_receive,a.name AS origin_name,b.name AS destination_name,v.sku FROM transfers t JOIN branches a ON a.id=t.origin JOIN branches b ON b.id=t.destination JOIN variants v ON v.id=t.variant_id WHERE active_branch() IN(origin,destination) ORDER BY queue_order DESC",
     ),
   );
 });

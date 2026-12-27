@@ -1,3 +1,4 @@
+import { pageRows } from "../../core/pagination";
 import { Hono } from "hono";
 import { z } from "zod";
 import { authorize, id, Problem, type AppEnv } from "../../core/contracts";
@@ -7,7 +8,6 @@ import {
   movement,
   now,
   one,
-  rows,
   sql,
   uid,
 } from "../../core/db";
@@ -19,9 +19,10 @@ export const stockCountRoutes = new Hono<AppEnv>();
 stockCountRoutes.get("/stock-counts", async (c) => {
   authorize(c.get("user"), "inventory");
   return c.json(
-    await rows(
+    await pageRows(
+      c,
       c.env.DB,
-      "SELECT sc.*,v.sku FROM stock_counts sc JOIN variants v ON v.id=sc.variant_id WHERE branch_id=active_branch() ORDER BY created_at DESC LIMIT 200",
+      "SELECT sc.*,(sc.applied_at IS NULL)||sc.created_at AS queue_order,v.sku FROM stock_counts sc JOIN variants v ON v.id=sc.variant_id WHERE branch_id=active_branch() ORDER BY queue_order DESC",
     ),
   );
 });

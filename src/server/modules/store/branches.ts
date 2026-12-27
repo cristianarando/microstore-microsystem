@@ -58,9 +58,37 @@ export async function staffBranch(c: Context<AppEnv>, next: Next) {
   return branchContext.run(selected.id, next);
 }
 
+// Build the preview and the transactional close guard from the same conditions.
+const blockers = [
+  ["pedidos", "orders", "status NOT IN ('CANCELLED','FULFILLED')"],
+  ["turnos", "cash_sessions", "closed_at IS NULL"],
+  ["conteos", "stock_counts", "applied_at IS NULL"],
+  ["compras", "purchases", "status IN ('ORDERED','PARTIALLY_RECEIVED')"],
+  ["tickets en espera", "held_tickets", "1"],
+  ["traslados", "transfers", "received_at IS NULL"],
+].map(([label, table, predicate]) => ({
+  label,
+  query: `SELECT COUNT(*) FROM ${table} WHERE ${table === "transfers" ? "b.id IN (origin,destination)" : "branch_id=b.id"} AND ${predicate}`,
+}));
+const totals = blockers.map(({ query }, i) => `(${query}) AS n${i}`).join(",");
+async function pendingWork(db: Database) {
+  const data = await rows(db, `SELECT b.id,${totals} FROM branches b`);
+  return new Map(
+    data.map((row) => [
+      row.id,
+      blockers.flatMap(({ label }, i) =>
+        row["n" + i] ? [label + " (" + row["n" + i] + ")"] : [],
+      ),
+    ]),
+  );
+}
+
 branchRoutes.get("/branches", async (c) => {
   const u = c.get("user");
-  return c.json(await allowedBranches(c.env.DB, u));
+  const branches = await allowedBranches(c.env.DB, u);
+  if (u.role !== "OWNER") return c.json(branches);
+  const pending = await pendingWork(c.env.DB);
+  return c.json(branches.map((b) => ({ ...b, pending: pending.get(b.id) })));
 });
 
 const details = z.object({
@@ -92,18 +120,22 @@ async function save(c: Context<AppEnv>, id: string, create: boolean) {
   if (!create)
     statements.push(guard(db, "EXISTS(SELECT 1 FROM branches WHERE id=?)", id));
   if (!body.active && !create) {
-    const condition =
-      "EXISTS(SELECT 1 FROM branches WHERE active=1 AND id<>?) AND NOT EXISTS(SELECT 1 FROM orders WHERE branch_id=? AND status NOT IN ('CANCELLED','FULFILLED')) AND NOT EXISTS(SELECT 1 FROM cash_sessions WHERE branch_id=? AND closed_at IS NULL) AND NOT EXISTS(SELECT 1 FROM transfers WHERE (origin=? OR destination=?) AND received_at IS NULL)";
-    if (
-      !(await one(db, "SELECT (" + condition + ") AS ok", id, id, id, id, id))
-        ?.ok
-    )
+    const pending = (await pendingWork(db)).get(id) ?? [];
+    if (pending.length)
       throw new Problem(
         409,
         "BRANCH_BUSY",
-        "Mantén un local activo y resuelve sus pedidos, turnos y traslados antes de desactivarlo.",
+        "Resuelve primero " + pending.join(", ") + ".",
       );
-    statements.push(guard(db, condition, id, id, id, id, id));
+    const condition = `EXISTS(SELECT 1 FROM branches WHERE active=1 AND id<>?)
+      AND EXISTS(SELECT 1 FROM branches b WHERE b.id=? AND ${blockers.map(({ query }) => `(${query})=0`).join(" AND ")})`;
+    if (!(await one(db, "SELECT (" + condition + ") AS ok", id, id))?.ok)
+      throw new Problem(
+        409,
+        "BRANCH_BUSY",
+        "Mantén al menos una sucursal activa y resuelve las tareas pendientes.",
+      );
+    statements.push(guard(db, condition, id, id));
   }
   statements.push(
     sql(

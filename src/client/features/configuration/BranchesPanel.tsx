@@ -70,6 +70,9 @@ export function BranchesPanel() {
                 />
               </Field>
             ))}
+            {!!edit.pending?.length && (
+              <p className="notice">Antes de desactivar, resuelve {edit.pending.join(", ")}.</p>
+            )}
             {[
               ["active", "Sucursal activa"],
               ["pickup_enabled", "Ofrece retiro"],

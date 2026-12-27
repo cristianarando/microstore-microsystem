@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ShieldCheck, ShoppingBag, Wallet } from "lucide-react";
-import { useApp } from "../../core/context";
+import { can, useApp } from "../../core/context";
 import { api, command, clientBranch } from "../../core/api";
 import { money } from "../../core/format";
 import { useData } from "../../core/hooks";
@@ -25,6 +25,10 @@ export function PosPage() {
         : ""),
     { data: held } = useData<any[]>("/pos/held", revision),
     { data: customers } = useData<any[]>("/admin/customers", revision),
+    [cancelTicket, setCancelTicket] = useState<{
+      id: string;
+      name: string;
+    } | null>(null),
     [ticketName, setTicketName] = useState(""),
     [heldId, setHeldId] = useState(
       sessionStorage.getItem("microstore-held:" + actorScope) ?? "",
@@ -261,29 +265,38 @@ export function PosPage() {
           )}
           {!cart.length &&
             held?.map((t) => (
-              <Button
-                key={t.id}
-                variant="secondary"
-                onClick={() => {
-                  const lines = t.items.map((line: CartItem) => {
-                    const p = products?.find((p) => p.id === line.variant_id);
-                    return {
-                      ...line,
-                      name: p?.name ?? "Producto retirado",
-                      attributes: p?.attributes ?? "",
-                      sku: p?.sku ?? "",
-                      available: p?.available ?? 0,
-                      image_key: p?.image_key,
-                    };
-                  });
-                  setCart(lines);
-                  setCustomer(t.customer_id ?? "");
-                  setHeldId(t.id);
-                  setTicketName(t.name);
-                }}
-              >
-                Retomar {t.name}
-              </Button>
+              <div key={t.id} className="row-actions">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const lines = t.items.map((line: CartItem) => {
+                      const p = products?.find((p) => p.id === line.variant_id);
+                      return {
+                        ...line,
+                        name: p?.name ?? "Producto retirado",
+                        attributes: p?.attributes ?? "",
+                        sku: p?.sku ?? "",
+                        available: p?.available ?? 0,
+                        image_key: p?.image_key,
+                      };
+                    });
+                    setCart(lines);
+                    setCustomer(t.customer_id ?? "");
+                    setHeldId(t.id);
+                    setTicketName(t.name);
+                  }}
+                >
+                  Retomar {t.name}
+                </Button>
+                {(t.actor_id === user.id || can(user, "finance")) && (
+                  <Button
+                    variant="ghost compact"
+                    onClick={() => setCancelTicket(t)}
+                  >
+                    Cancelar ticket
+                  </Button>
+                )}
+              </div>
             ))}
           {heldId && (
             <p>
@@ -349,6 +362,34 @@ export function PosPage() {
           </div>
         </aside>
       </div>
+      {cancelTicket && (
+        <Modal
+          title="¿Cancelar ticket en espera?"
+          onClose={() => setCancelTicket(null)}
+        >
+          <p>
+            Se descartará {cancelTicket.name}. No se realizará ningún cobro.
+          </p>
+          <Button variant="secondary" onClick={() => setCancelTicket(null)}>
+            Conservar
+          </Button>
+          <Button
+            onClick={async () => {
+              try {
+                await command("/pos/held/" + cancelTicket.id, {}, "DELETE");
+                if (heldId === cancelTicket.id) setHeldId("");
+                setReviewMessage("");
+                refresh();
+              } catch (e) {
+                setReviewMessage((e as Error).message);
+              }
+              setCancelTicket(null);
+            }}
+          >
+            Confirmar cancelación
+          </Button>
+        </Modal>
+      )}
       {confirmClear && (
         <Modal title="¿Vaciar la venta?" onClose={() => setConfirmClear(false)}>
           <p>Se quitarán los {quantity} artículos de esta venta.</p>
