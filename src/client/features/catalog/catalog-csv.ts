@@ -1,5 +1,8 @@
 import { toCents } from "../../core/format";
-import { variantLabel } from "../../../shared/variant-options";
+import {
+  variantLabel,
+  maxProductVariants,
+} from "../../../shared/variant-options";
 
 export function parseCsv(text: string) {
   const result: string[][] = [];
@@ -66,8 +69,8 @@ const aliases: Record<string, string> = {
 export function openCsv(text: string): CsvFile {
   const [header, ...records] = parseCsv(text.replace(/^\uFEFF/, ""));
   const headers = (header ?? []).map((h) => h.trim());
-  if (!headers.length || !records.length || records.length > 500)
-    throw new Error("Elige un CSV con encabezados y entre 1 y 500 filas.");
+  if (!headers.length || !records.length || records.length > 20000)
+    throw new Error("Elige un CSV con encabezados y entre 1 y 20.000 filas.");
   if (new Set(headers).size !== headers.length)
     throw new Error("El archivo tiene encabezados repetidos.");
   const report = ["price", "avg_cost", "on_hand", "reserved"].every((h) =>
@@ -168,4 +171,41 @@ export function mapCsv(file: CsvFile, mode: ImportMode) {
     }
   });
   return { rows, errors };
+}
+
+// Preserve complete product groups even if variants are separated in the file.
+// The server still validates and commits no more than 500 rows per transaction.
+export function csvBatches(rows: Record<string, unknown>[]) {
+  const seen = new Set<string>();
+  const groups = new Map<string, typeof rows>();
+  for (const [index, row] of rows.entries()) {
+    const sku = String(row.sku ?? "").trim();
+    if (!sku) throw new Error("Falta el SKU en la fila " + (index + 1) + ".");
+    if (seen.has(sku)) throw new Error("SKU duplicado " + sku);
+    seen.add(sku);
+    const key = row.product_group
+      ? "product:" + row.product_group
+      : "row:" + index;
+    const variants = groups.get(key) ?? [];
+    variants.push(row);
+    if (variants.length > maxProductVariants)
+      throw new Error(
+        "El grupo " +
+          row.product_group +
+          " supera las " +
+          maxProductVariants +
+          " variantes.",
+      );
+    groups.set(key, variants);
+  }
+  const batches: (typeof rows)[] = [];
+  for (const group of groups.values()) {
+    let batch = batches.at(-1);
+    if (!batch || batch.length + group.length > 500) {
+      batch = [];
+      batches.push(batch);
+    }
+    batch.push(...group);
+  }
+  return batches;
 }
