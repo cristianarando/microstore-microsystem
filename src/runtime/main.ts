@@ -38,16 +38,24 @@ async function main() {
   console.log("Microstore listening at " + server.url);
   let running = false;
   // 07:00 UTC is 03:00 in Bolivia. Catch up on startup if the last backup is overdue.
-  function daily() {
-    if (running) return;
+  let scheduledPending = false;
+  function daily(trigger: "scheduled" | "startup" = "scheduled") {
+    if (running) {
+      scheduledPending = true;
+      return;
+    }
     running = true;
     store.env.runInBackground(
-      runDailyTasks(store.env)
+      runDailyTasks(store.env, trigger)
         .catch((error) =>
           console.error("Daily maintenance failed:", error.message),
         )
         .finally(() => {
           running = false;
+          if (scheduledPending && !stopping) {
+            scheduledPending = false;
+            daily();
+          }
         }),
     );
   }
@@ -61,9 +69,9 @@ async function main() {
       schedule();
     }, next.getTime() - Date.now());
   }
-  daily();
-  schedule();
   let stopping = false;
+  daily("startup");
+  schedule();
   async function stop() {
     if (stopping) return;
     stopping = true;

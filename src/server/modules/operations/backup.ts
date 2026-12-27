@@ -192,6 +192,7 @@ async function collectSnapshot(env: Bindings, runId: string, createdKeys: Set<st
 
 export async function createBackup(env: Bindings, runId: string) {
   const createdKeys = new Set<string>();
+  let localComplete=false;
   try {
     const snapshot = await collectSnapshot(env, runId, createdKeys);
     const encrypted = await seal(
@@ -215,30 +216,26 @@ export async function createBackup(env: Bindings, runId: string) {
       now(),
       runId,
     ).run();
+    localComplete=true;
+    let external:"NOT_CONFIGURED"|"FAILED"|"COMPLETED"="NOT_CONFIGURED";
     if (env.EXTERNAL_BACKUP_DIR) {
-      await sql(
-        env.DB,
-        "INSERT INTO external_copies VALUES(?,'RUNNING',?)",
-        runId,
-        now(),
-      ).run();
-      let status = "COMPLETED";
-      try {
-        await copyExternal(env, runId, snapshot, encrypted, checksum);
-      } catch {
-        status = "FAILED";
+      await sql(env.DB,"INSERT INTO external_copies VALUES(?,'RUNNING',?)",runId,now()).run();
+      external="FAILED";
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          await copyExternal(env,runId,snapshot,encrypted,checksum);
+          external="COMPLETED";
+          break;
+        } catch {
+          if(attempt===0) await new Promise(resolve=>setTimeout(resolve,1000));
+        }
       }
-      await sql(
-        env.DB,
-        "UPDATE external_copies SET status=?,recorded_at=? WHERE run_id=?",
-        status,
-        now(),
-        runId,
-      ).run();
+      await sql(env.DB,"UPDATE external_copies SET status=?,recorded_at=? WHERE run_id=?",external,now(),runId).run();
     }
     await pruneBackups(env).catch(() => {});
-    return { id: runId, status: "COMPLETED", checksum };
+    return { id: runId, status: "COMPLETED", checksum, external };
   } catch (error) {
+    if(localComplete) throw error;
     for (const key of createdKeys) await env.BUCKET.delete(key).catch(() => {});
     await sql(
       env.DB,

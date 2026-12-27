@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { beginBackup, createBackup } from "../src/server/modules/operations";
 import { runDailyTasks } from "../src/server";
 import { api } from "../src/client/core/api";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -709,4 +712,39 @@ it("an installation-wide export should agree with a consolidated report", async 
   expect(all).toHaveLength(report.count);
   expect(all[0].branch_id).toBe(branch);
   expect(await ok("/admin/exports/products?consolidated=1")).toHaveLength(2);
+});
+
+it("a recent manual backup does not skip the next daily recovery point", async () => {
+  const db = store.env.DB;
+  store.env.BACKUP_SECRET = crypto.randomUUID();
+  const manual = await beginBackup(store.env);
+  await createBackup(store.env, manual);
+  const then = new Date(Date.now() - 19 * 3600000).toISOString();
+  await sql(
+    db,
+    "UPDATE backup_runs SET created_at=?,completed_at=? WHERE id=?",
+    then,
+    then,
+    manual,
+  ).run();
+  await runDailyTasks(store.env, "startup");
+  expect(
+    await rows(db, "SELECT id FROM backup_runs WHERE status='COMPLETED'"),
+  ).toHaveLength(1);
+  await runDailyTasks(store.env);
+  const count = (
+    await rows(db, "SELECT id FROM backup_runs WHERE status='COMPLETED'")
+  ).length;
+
+  expect(count).toBe(2);
+});
+
+it("a missing external destination is surfaced to the caller and operator", async () => {
+  store.env.BACKUP_SECRET = crypto.randomUUID();
+  store.env.EXTERNAL_BACKUP_DIR = join(tmpdir(), crypto.randomUUID());
+  const status = await createBackup(store.env, await beginBackup(store.env));
+  const summary = await ok("/admin/backups");
+
+  expect(summary.external.last.status).toBe("FAILED");
+  expect(status).toMatchObject({ external: "FAILED" });
 });

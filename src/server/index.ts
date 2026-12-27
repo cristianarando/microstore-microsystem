@@ -28,7 +28,10 @@ app.get("*", async (c) => {
 
 export default app;
 
-export async function runDailyTasks(env: Bindings) {
+export async function runDailyTasks(
+  env: Bindings,
+  trigger: "scheduled" | "startup" = "scheduled",
+) {
   if (await one(env.DB, "SELECT id FROM restore_state WHERE id=1")) return;
   const failures: Error[] = [];
   try {
@@ -40,15 +43,28 @@ export async function runDailyTasks(env: Bindings) {
     );
   }
   // Snapshot creation independently reconciles its input even if expiry work failed.
-  if (env.BACKUP_SECRET && (await one(env.DB, "SELECT id FROM users LIMIT 1"))) {
-    const recent = await one(
-      env.DB,
-      "SELECT id FROM backup_runs WHERE status='COMPLETED' AND created_at>? LIMIT 1",
-      new Date(Date.now() - 20 * 3600000).toISOString(),
-    );
+  if (
+    env.BACKUP_SECRET &&
+    (await one(env.DB, "SELECT id FROM users LIMIT 1"))
+  ) {
+    // The freshness shortcut is for startup only. A manual copy must not
+    // cancel the next scheduled recovery point.
+    const recent =
+      trigger === "startup" &&
+      (await one(
+        env.DB,
+        "SELECT id FROM backup_runs WHERE status='COMPLETED' AND created_at>? LIMIT 1",
+        new Date(Date.now() - 20 * 3600000).toISOString(),
+      ));
     if (!recent) {
       try {
-        await createBackup(env, await beginBackup(env));
+        const result = await createBackup(env, await beginBackup(env));
+        if (result.external === "FAILED")
+          failures.push(
+            new Error(
+              "Local backup completed but external verification failed",
+            ),
+          );
       } catch (error) {
         failures.push(
           error instanceof Error ? error : new Error("Daily backup failed"),

@@ -16,8 +16,11 @@ export function BackupsPage() {
     [busy, setBusy] = useState(false),
     [actionError, setActionError] = useState("");
   useEffect(() => {
-    if (!data?.runs.some((r: any) => r.running)) return;
-    const timer = setInterval(refresh, 3000);
+    if (!data) return;
+    const timer = setInterval(
+      refresh,
+      data.runs.some((r: any) => r.running) ? 3000 : 60000,
+    );
     return () => clearInterval(timer);
   }, [data, refresh]);
   return (
@@ -55,15 +58,48 @@ export function BackupsPage() {
         </p>
       )}
       {data?.release && <p>Versión instalada · {data.release}</p>}
+      {data?.available && (
+        <section aria-label="Continuidad de la tienda" className="panel">
+          <h2>Recuperación</h2>
+          <p>
+            Último respaldo local ·{" "}
+            {data.last_local
+              ? date(data.last_local.completed_at)
+              : "Sin respaldo completado"}
+          </p>
+          <p>
+            Última restauración en esta instalación ·{" "}
+            {data.last_restore
+              ? date(data.last_restore.created_at)
+              : "Sin registro"}
+          </p>
+          {(!data.last_local ||
+            Date.now() - Date.parse(data.last_local.completed_at) >
+              24 * 3600000) && (
+            <p className="notice" role="alert">
+              Falta un respaldo local de las últimas 24 horas.
+            </p>
+          )}
+          {!data.external && (
+            <p className="notice">
+              No hay destino externo configurado. Descarga el respaldo y su
+              manifiesto para guardarlos en otro medio.
+            </p>
+          )}
+        </section>
+      )}
       {data?.external && (
-        <p role="status" className="notice">
+        <p
+          role={data.external.last?.status === "FAILED" ? "alert" : "status"}
+          className="notice"
+        >
           {data.external.last?.status === "FAILED" &&
-            "Falló la última copia externa. "}
+            "Falló la última copia externa tras reintentar. Revisa el destino y crea un nuevo respaldo. "}
           {!data.external.last_valid ||
           Date.now() - Date.parse(data.external.last_valid.recorded_at) >
-            36 * 3600000
+            24 * 3600000
             ? "La copia externa está vencida o aún no se verificó."
-            : "Copia externa válida."}
+            : "Hay una copia externa válida de las últimas 24 horas."}
           {data.external.last_valid &&
             " Última verificación: " +
               date(data.external.last_valid.recorded_at)}
@@ -83,9 +119,10 @@ export function BackupsPage() {
           </p>
           {integrity.cost_errors > 0 && (
             <p role="alert">
-              Revisa costos fraccionarios en inventario ({integrity.costs.inventory}),
-              ventas ({integrity.costs.sales}) y traslados ({integrity.costs.transfers}).
-              Conserva el respaldo antes de conciliar los importes.
+              Revisa costos fraccionarios en inventario (
+              {integrity.costs.inventory}), ventas ({integrity.costs.sales}) y
+              traslados ({integrity.costs.transfers}). Conserva el respaldo
+              antes de conciliar los importes.
             </p>
           )}
         </div>
@@ -110,6 +147,18 @@ export function BackupsPage() {
                   : r.running
                     ? "En curso"
                     : "Falló"}
+                {r.external_status && (
+                  <small>
+                    Externa ·{" "}
+                    {r.external_status === "COMPLETED"
+                      ? "Verificada"
+                      : r.external_status === "FAILED"
+                        ? "Falló"
+                        : r.running
+                          ? "En curso"
+                          : "Sin verificar"}
+                  </small>
+                )}
                 {r.error_code && (
                   <small>La copia no se completó. Reintenta y verifica.</small>
                 )}

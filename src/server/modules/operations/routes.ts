@@ -23,6 +23,14 @@ operationsRoutes.get("/admin/backups", async (c) => {
   return c.json({
     available: !!c.env.BACKUP_SECRET,
     release: VERSION,
+    last_local: await one(
+      c.env.DB,
+      "SELECT completed_at FROM backup_runs WHERE status='COMPLETED' ORDER BY completed_at DESC LIMIT 1",
+    ),
+    last_restore: await one(
+      c.env.DB,
+      "SELECT created_at FROM operational_checks WHERE kind='RESTORE' ORDER BY created_at DESC LIMIT 1",
+    ),
     external: c.env.EXTERNAL_BACKUP_DIR
       ? {
           last: await one(
@@ -37,7 +45,7 @@ operationsRoutes.get("/admin/backups", async (c) => {
       : null,
     runs: await rows(
       c.env.DB,
-      "SELECT *, (status='RUNNING' AND julianday(created_at)>julianday('now','-1 hour')) AS running FROM backup_runs ORDER BY created_at DESC LIMIT 100",
+      "SELECT r.*,e.status AS external_status, ((r.status='RUNNING' OR e.status='RUNNING') AND julianday(r.created_at)>julianday('now','-1 hour')) AS running FROM backup_runs r LEFT JOIN external_copies e ON e.run_id=r.id ORDER BY r.created_at DESC LIMIT 100",
     ),
   });
 });
