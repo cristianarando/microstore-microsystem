@@ -380,53 +380,57 @@ it("a pickup quote cannot move silently to another location", async () => {
   expect(moved).toBe(false);
 });
 
-it("online orders have a way to pay when the shop accepts new sales", async () => {
-  const config = await ok("/admin/config");
-  const saving = await request(
-    "/admin/config",
-    {
-      name: config.name,
-      whatsapp: contact.whatsapp,
-      address: contact.address,
-      hours: contact.hours,
-      privacy: config.privacy,
-      terms: config.terms,
-      primary_color: config.primary_color,
-      version: config.version,
-      orders_enabled: true,
-      catalog_enabled: true,
-      pos_enabled: true,
-      payment_cash: false,
-      payment_qr: false,
-      payment_transfer: false,
-    },
-    { method: "PATCH" },
-  );
-  if (!saving.response.ok) {
-    expect([409, 422]).toContain(saving.response.status);
-    return;
-  }
-  const v = await product("MEDIOS", 3);
+it("accepts all seven nonempty tender combinations and preserves a pending request if configuration is rejected", async () => {
+  const variant = await product("MEDIOS", 10);
   await open();
-  const o = await request("/public/orders", pickup([v]));
-  if (!o.response.ok) {
-    expect([409, 422]).toContain(o.response.status);
-    return;
-  }
-  const path = "/admin/orders/" + o.data.id;
-  await ok(path + "/transition", { version: 1, status: "CONFIRMED" });
-  const results = [];
-  for (const m of ["CASH", "BANK_QR", "BANK_TRANSFER"]) {
-    const attempt = await request(path + "/payments", {
-      method: m,
+  const pending = await ok("/public/orders", pickup([variant]));
+  for (let mask = 0; mask < 8; mask++) {
+    const config = await ok("/admin/config");
+    const save = await request(
+      "/admin/config",
+      {
+        name: config.name,
+        whatsapp: contact.whatsapp,
+        address: contact.address,
+        hours: contact.hours,
+        privacy: config.privacy,
+        terms: config.terms,
+        primary_color: config.primary_color,
+        version: config.version,
+        orders_enabled: true,
+        catalog_enabled: true,
+        pos_enabled: true,
+        payment_cash: !!(mask & 1),
+        payment_qr: !!(mask & 2),
+        payment_transfer: !!(mask & 4),
+      },
+      { method: "PATCH" },
+    );
+    if (mask === 0) {
+      expect(save.response.status).toBe(422);
+      expect(save.data.code).toBe("PAYMENT_REQUIRED");
+      expect((await ok("/admin/config")).version).toBe(config.version);
+      expect((await ok("/admin/orders/" + pending.id)).status).toBe(
+        "PENDING_CONFIRMATION",
+      );
+      continue;
+    }
+    expect(save.response.status).toBe(200);
+    const order =
+      mask === 1 ? pending : await ok("/public/orders", pickup([variant]));
+    const path = "/admin/orders/" + order.id;
+    await ok(path + "/transition", { status: "CONFIRMED", version: 1 });
+    const method = mask & 1 ? "CASH" : mask & 2 ? "BANK_QR" : "BANK_TRANSFER";
+    await ok(path + "/payments", {
+      method,
       verified: true,
+      reference: "Ref" + mask,
     });
-    results.push(attempt.data.code ?? attempt.response.status);
   }
-  const stock = await one(store.env.DB, "SELECT reserved FROM inventory");
-
-  expect(stock?.reserved).toBe(1);
-  expect(results.every((r) => r === "PAYMENT_DISABLED")).toBe(false);
+  expect(
+    (await one(store.env.DB, "SELECT count(*) AS n FROM payments"))!.n,
+  ).toBe(7);
+  expect((await integrity(store.env.DB)).ok).toBe(true);
 });
 
 it("replaying the same employee creation returns its original result", async () => {
@@ -1004,4 +1008,55 @@ it("expires a closed order's public link under the configured policy without cha
     vi.useRealTimers();
   }
   expect((await ok(order)).status).toBe("CANCELLED");
+});
+
+it("searches the extremes of 20,000 SKUs and keeps a multi-page export on one snapshot", async () => {
+  const db = store.env.DB;
+  const seq =
+    "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n < 20000) ";
+  await db.batch([
+    sql(
+      db,
+      seq +
+        "INSERT INTO products(id,name,created_at) SELECT 'p'||n,'Artículo '||n,'2026-06-01' FROM seq",
+    ),
+    sql(
+      db,
+      seq +
+        "INSERT INTO variants(id,product_id,sku,attributes,price) SELECT 'v'||n,'p'||n,printf('SKU-%05d',n),'Única',2000 FROM seq",
+    ),
+    sql(db, "INSERT INTO inventory(variant_id) SELECT id FROM variants"),
+  ]);
+  for (const sku of [
+    "SKU-00001",
+    "SKU-05099",
+    "SKU-05100",
+    "SKU-05101",
+    "SKU-20000",
+  ]) {
+    const found = await ok("/admin/products?sellable=1&q=" + sku);
+    expect(found.map((row: any) => row.sku)).toEqual([sku]);
+  }
+  const response = await store.fetch(
+    new Request(origin + "/api/v1/admin/exports/products", {
+      headers: { Cookie: cookie, Origin: origin },
+    }),
+  );
+  expect(response.headers.get("X-Export-Scope")).toBe("branch");
+  const reader = response.body!.getReader();
+  const text = new TextDecoder();
+  const first = await reader.read();
+  expect(text.decode(first.value)).toBe("[");
+  await sql(db, "UPDATE variants SET price=9000 WHERE id='v20000'").run();
+  let content = "[";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    content += text.decode(value, { stream: true });
+  }
+  const result = JSON.parse(content + text.decode());
+  expect(result).toHaveLength(20000);
+  expect(new Set(result.map((item: any) => item.sku)).size).toBe(20000);
+  expect(result.at(-1)).toMatchObject({ sku: "SKU-20000", price: 2000 });
+  expect((await ok("/admin/products?q=SKU-20000"))[0].price).toBe(9000);
 });
