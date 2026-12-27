@@ -128,7 +128,15 @@ export function mapCsv(file: CsvFile, mode: ImportMode) {
         if (key && record[i].trim()) {
           const value = record[i].trim();
           o[key] =
-            file.headers.includes("precio_bs") &&
+            (file.headers.includes("precio_bs") ||
+              [
+                "sku",
+                "price",
+                "on_hand",
+                "avg_cost",
+                "reserved",
+                "branch_id",
+              ].every((key) => file.headers.includes(key))) &&
             /^'[\x27=+@\-\t\r]/.test(value)
               ? value.slice(1)
               : value;

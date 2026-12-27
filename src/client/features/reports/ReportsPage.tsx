@@ -1,4 +1,4 @@
-import { branchUrl } from "../../core/api";
+import { branchUrl, clientBranch } from "../../core/api";
 import { useState } from "react";
 import {
   ChartNoAxesCombined,
@@ -24,12 +24,28 @@ import {
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export function ReportsPage() {
-  const { revision, user } = useApp(),
+  const { revision, user, store } = useApp(),
     [start, setStart] = useState(today().slice(0, 7) + "-01"),
     [end, setEnd] = useState(today()),
     [all, setAll] = useState(false),
     [resource, setResource] = useState("orders");
 
+  const exportPath = "/api/v1/admin/exports/" + resource;
+  const exportUrl = (csv: boolean) => {
+    const params = new URLSearchParams();
+    if (csv) params.set("format", "csv");
+    if (all && resource !== "audit") params.set("consolidated", "1");
+    return branchUrl(exportPath + (params.size ? "?" + params : ""));
+  };
+  const selected = store?.branches?.find(
+    (b: { id: string }) => b.id === (clientBranch() ?? "principal"),
+  );
+  const scope =
+    resource === "audit"
+      ? "Auditoría global"
+      : all
+        ? "Todas las sucursales"
+        : "Sucursal " + (selected?.name ?? clientBranch() ?? "principal");
   const validDates = isoDate.test(start) && isoDate.test(end) && start <= end;
   const dateError =
     !isoDate.test(start) || !isoDate.test(end)
@@ -285,7 +301,10 @@ export function ReportsPage() {
       {can(user, "owner") && (
         <Panel
           title="Exportar mis datos"
-          description="Archivo JSON autorizado del historial completo de esta instalación"
+          description={
+            scope +
+            " · Historial completo, independiente de las fechas del reporte. JSON o CSV."
+          }
         >
           <div className="inline-form">
             <select
@@ -310,21 +329,11 @@ export function ReportsPage() {
                 </option>
               ))}
             </select>
-            <a
-              className="button secondary"
-              href={branchUrl("/api/v1/admin/exports/" + resource)}
-              download
-            >
+            <a className="button secondary" href={exportUrl(false)} download>
               <Download size={16} />
               Descargar JSON
             </a>
-            <a
-              className="button secondary"
-              href={branchUrl(
-                "/api/v1/admin/exports/" + resource + "?format=csv",
-              )}
-              download
-            >
+            <a className="button secondary" href={exportUrl(true)} download>
               <Download size={16} />
               Descargar CSV
             </a>

@@ -682,3 +682,31 @@ it("a payment date index survives the mixed payment migration", async () => {
   expect(plan.length).toBeGreaterThan(0);
   expect(indexes.map((i) => i.name)).toContain("payments_date");
 });
+
+it("both CSV formats preserve a legitimate SKU beginning with a dash", async () => {
+  await product("-A-01", 1);
+  const saved = [];
+  for (const resource of ["catalog", "products"]) {
+    const csv = await ok("/admin/exports/" + resource + "?format=csv");
+    saved.push(mapCsv(openCsv(csv), "create").rows[0]?.sku);
+  }
+
+  expect(saved).toEqual(["-A-01", "-A-01"]);
+});
+
+it("an installation-wide export should agree with a consolidated report", async () => {
+  const branch = await newBranch();
+  const v = await product("OTRA", 3, 2500, branch);
+  await open({ branch });
+  await ok("/pos/checkout", sale([v]), { branch });
+  const report = await ok("/admin/reports?consolidated=1");
+  const downloaded = await ok("/admin/exports/orders?branch=principal");
+  const local = await ok("/admin/exports/orders?branch=" + branch);
+
+  const all = await ok("/admin/exports/orders?consolidated=1");
+  expect(downloaded).toHaveLength(0);
+  expect(local).toHaveLength(1);
+  expect(all).toHaveLength(report.count);
+  expect(all[0].branch_id).toBe(branch);
+  expect(await ok("/admin/exports/products?consolidated=1")).toHaveLength(2);
+});
